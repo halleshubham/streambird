@@ -1,10 +1,15 @@
+import type { DestinationFailure } from '../types/api';
+
 export class ApiError extends Error {
   readonly status: number;
+  /** Go-live refusals: which destinations failed and why (the 422 body's `message.destinations`). Empty for every other error. */
+  readonly destinations: DestinationFailure[];
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, destinations: DestinationFailure[] = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.destinations = destinations;
   }
 }
 
@@ -55,7 +60,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const message = Array.isArray(raw?.message)
       ? raw.message.join(', ')
       : (raw?.message ?? raw ?? `Request failed (${res.status})`);
-    throw new ApiError(message, res.status);
+    const destinations: DestinationFailure[] = Array.isArray(raw?.destinations) ? raw.destinations : [];
+    throw new ApiError(message, res.status, destinations);
   }
 
   return body as T;

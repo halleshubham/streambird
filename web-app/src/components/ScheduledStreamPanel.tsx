@@ -22,7 +22,8 @@ import { PlatformTile, Notice } from './host/HostKit';
 import { thumbnailProblem } from './ThumbnailPicker';
 import { KitThumbnailNote } from './KitThumbnailNote';
 import { DURATION_OPTIONS, formatWhen, parseEmails, toLocalInputValue } from '../lib/schedule';
-import type { ScheduleDetail } from '../types/api';
+import type { DestinationFailure, ScheduleDetail } from '../types/api';
+import { DestinationFailures } from './DestinationFailures';
 import { BirdBusy } from './BirdBusy';
 import { UploadLoader } from './UploadLoader';
 import { useUpload } from '../lib/useUpload';
@@ -54,6 +55,7 @@ export function ScheduledStreamPanel({
   const navigate = useNavigate();
   const [detail, setDetail] = useState<ScheduleDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<DestinationFailure[]>([]);
   const [notice, setNotice] = useState(initialNotice ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const { upload, run: runUpload } = useUpload();
@@ -72,6 +74,7 @@ export function ScheduledStreamPanel({
     async (key: string, fn: () => Promise<ScheduleDetail | void>, success?: (d: ScheduleDetail | void) => string | null) => {
       setBusy(key);
       setError(null);
+      setFailures([]);
       try {
         const result = await fn();
         if (result) {
@@ -90,6 +93,7 @@ export function ScheduledStreamPanel({
         if (message) setNotice({ text: message, isError: false });
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Something went wrong.');
+        setFailures(err instanceof ApiError ? err.destinations : []);
       } finally {
         setBusy(null);
       }
@@ -161,9 +165,12 @@ export function ScheduledStreamPanel({
         </Notice>
       )}
       {error && (
-        <p className="ha-error" role="alert">
-          {error}
-        </p>
+        <>
+          <p className="ha-error" role="alert">
+            {error}
+          </p>
+          <DestinationFailures items={failures} />
+        </>
       )}
       {overdue && (
         <Notice tone="warning">

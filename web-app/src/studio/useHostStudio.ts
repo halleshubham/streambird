@@ -42,7 +42,7 @@ import { getStream, getStreamStatus, startStream } from '../api/streams';
 import { listConnections } from '../api/connections';
 import { mintHostToken, createInvite, updateLayout, getTurnCredentials } from '../api/studio';
 import { ApiError } from '../api/client';
-import type { BrandKit, PlatformConnection, PresetConfig, Stream, StreamStatusDestination } from '../types/api';
+import type { BrandKit, DestinationFailure, PlatformConnection, PresetConfig, Stream, StreamStatusDestination } from '../types/api';
 import {
   BRANDING_RANGES,
   DEFAULT_THEME_ID,
@@ -450,7 +450,7 @@ export function useHostStudio(streamId: string | undefined) {
   const [stream, setStream] = useState<Stream | null>(null);
   // `busy` marks a status for an ACTION the host is waiting on (going live, ending): only those get the big bird in
   // the middle of the screen. Other "…" statuses (a guest joining, reconnecting) are information, never a blocker.
-  const [status, setStatus] = useState<{ text: string; isError: boolean; busy?: boolean; warn?: boolean } | null>(null);
+  const [status, setStatus] = useState<{ text: string; isError: boolean; busy?: boolean; warn?: boolean; failures?: DestinationFailure[] } | null>(null);
   /** After a reload: the ads put back from this stream's saved state, until the switched-off / differs-from-kit note has been shown. */
   const restoredAdsRef = useRef<{ saved: Partial<Record<AdPlacement, PersistedAd>>; pending: number } | null>(null);
   const [inviteMessage, setInviteMessage] = useState<{ text: string; isError: boolean } | null>(null);
@@ -3407,7 +3407,7 @@ export function useHostStudio(streamId: string | undefined) {
       setStream((prev) => (prev ? { ...prev, ...started } : started));
       setStatus({ text: 'Stream started — press Go live when you are ready.', isError: false });
     } catch (err) {
-      setStatus({ text: err instanceof ApiError ? err.message : 'Failed to start the stream.', isError: true });
+      setStatus({ text: err instanceof ApiError ? err.message : 'Failed to start the stream.', isError: true, failures: err instanceof ApiError && err.destinations.length > 0 ? err.destinations : undefined });
     } finally {
       setStartingScheduled(false);
     }

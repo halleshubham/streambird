@@ -252,6 +252,11 @@ describe('StreamsService', () => {
 
     const failed = stream.destinations.find((d) => d.platformConnectionId === 'c4');
     expect(failed?.errorMessage).toMatch(/linkedin token expired/);
+
+    // The response also names what did not work, so the studio can warn about it.
+    expect((stream as any).destinationFailures).toEqual([
+      expect.objectContaining({ connectionId: 'c4', platform: Platform.LINKEDIN, message: expect.stringMatching(/linkedin token expired/), code: 'token_expired' }),
+    ]);
   });
 
   it('throws 422 and never creates a Cloudflare live input when zero destinations succeed', async () => {
@@ -263,12 +268,16 @@ describe('StreamsService', () => {
     const conns = [makeConnection('c1', Platform.YOUTUBE), makeConnection('c2', Platform.FACEBOOK)];
     for (const c of conns) connectionRepo.rows.set(c.id, c);
 
-    await expect(
-      service.create('acc_1', {
-        title: 'All fail test',
-        destinationConnectionIds: conns.map((c) => c.id),
-      }),
-    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    const err: any = await service
+      .create('acc_1', { title: 'All fail test', destinationConnectionIds: conns.map((c) => c.id) })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(UnprocessableEntityException);
+    // Same text as before, plus which destination failed and why.
+    expect(err.getResponse()).toMatchObject({ statusCode: 422, message: 'Could not create a broadcast on any requested destination' });
+    expect(err.getResponse().destinations).toEqual([
+      expect.objectContaining({ connectionId: 'c1', platform: Platform.YOUTUBE, label: expect.any(String), message: expect.any(String), code: expect.any(String) }),
+      expect.objectContaining({ connectionId: 'c2', platform: Platform.FACEBOOK }),
+    ]);
 
     expect(relay.liveInputs.size).toBe(0);
   });

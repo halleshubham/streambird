@@ -24,6 +24,7 @@ import { ThumbnailImage, parseThumbnail } from './thumbnail.util';
 import { StreamStatus } from '../common/enums/stream-status.enum';
 import { DestinationStatus } from '../common/enums/destination-status.enum';
 import { Account } from '../accounts/entities/account.entity';
+import { describeDestinationError } from './destination-failure';
 import {
   AddScheduleGuestsDto,
   MAX_GUESTS_PER_STREAM,
@@ -578,7 +579,7 @@ export class StreamSchedulingService {
           const image = (await this.loadThumbnail(stream.id)) ?? (await this.streamsService.kitThumbnailFor(stream.accountId, conn))?.image ?? null;
           if (image) warnings.push(...(await this.applyThumbnail([row], image)));
         } catch (err) {
-          const message = (err as Error).message;
+          const message = describeDestinationError(err).message; // short and free of tokens / raw platform bodies
           row.errorMessage = message;
           this.logger.warn(`Pre-creating the ${conn.platform} broadcast for stream ${stream.id} failed: ${message}`);
           warnings.push(`${this.describe(row, conn)}: couldn't create it on the platform now (${message}). It will be created when you start the stream.`);

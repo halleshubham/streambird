@@ -25,6 +25,7 @@ import { AccountsService } from '../accounts/accounts.service';
 import { withTimeout } from '../common/with-timeout';
 import { BrandKitsService } from '../assets/brand-kits.service';
 import type { ThumbnailImage } from './thumbnail.util';
+import { describeDestinationError, toDestinationFailure, type DestinationFailure } from './destination-failure';
 
 /** How long ending a stream waits on each outside call before giving up on it (see StreamsService.end). */
 const PLATFORM_END_TIMEOUT_MS = 12_000;
@@ -247,6 +248,7 @@ export class StreamsService {
 
     const succeeded: Array<{ conn: PlatformConnection; result: Awaited<ReturnType<StreamProvider['createBroadcast']>> }> = [];
     const destinationRows: LiveStreamDestination[] = [];
+    const failures: DestinationFailure[] = [];
 
     settled.forEach((outcome, index) => {
       const conn = connections[index];
@@ -264,12 +266,15 @@ export class StreamsService {
           }),
         );
       } else {
+        const failure = toDestinationFailure(conn, outcome.reason);
+        failures.push(failure);
+        this.logger.warn(`Stream ${stream.id}: could not create a broadcast on ${conn.platform} (${conn.id}): ${failure.message}`);
         destinationRows.push(
           this.destinations.create({
             liveStreamId: stream.id,
             platformConnectionId: conn.id,
             status: DestinationStatus.FAILED,
-            errorMessage: this.describeError(outcome.reason),
+            errorMessage: failure.message,
           }),
         );
       }
@@ -279,9 +284,14 @@ export class StreamsService {
       await this.destinations.save(destinationRows);
       stream.status = StreamStatus.FAILED;
       await this.liveStreams.save(stream);
-      throw new UnprocessableEntityException(
-        'Could not create a broadcast on any requested destination',
-      );
+      // Same status and message as ever; `destinations` says which ones failed and why (the exception filter keeps the
+      // whole object under the response's `message`).
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        message: 'Could not create a broadcast on any requested destination',
+        error: 'Unprocessable Entity',
+        destinations: failures,
+      });
     }
 
     // A RelayProvider is optional and only used for its own value-add
@@ -323,7 +333,10 @@ export class StreamsService {
     stream.startedAt = new Date();
     await this.liveStreams.save(stream);
 
-    return this.findByIdOrThrow(stream.id, stream.accountId);
+    // Some destinations failed but at least one is live: the stream starts, and the response says what did not.
+    const live = await this.findByIdOrThrow(stream.id, stream.accountId);
+    if (failures.length > 0) Object.assign(live, { destinationFailures: failures });
+    return live;
   }
 
   /**
@@ -724,8 +737,8 @@ export class StreamsService {
     return this.findByIdOrThrow(id, accountId);
   }
 
+  /** Safe, short text for a thrown value (no tokens, stream keys or raw platform bodies); see destination-failure.ts. */
   private describeError(err: unknown): string {
-    if (err instanceof Error) return err.message;
-    return String(err);
+    return describeDestinationError(err).message;
   }
 }
