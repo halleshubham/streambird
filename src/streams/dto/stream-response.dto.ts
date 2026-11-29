@@ -1,6 +1,7 @@
 import { Exclude, Expose, Type } from 'class-transformer';
 import { StreamStatus } from '../../common/enums/stream-status.enum';
 import { DestinationResponseDto } from './destination-response.dto';
+import type { DestinationFailure } from '../destination-failure';
 
 @Exclude()
 export class StreamResponseDto {
@@ -24,6 +25,9 @@ export class StreamResponseDto {
   @Expose() thumbnailKit?: { id: string; name: string } | null;
   /** Go-live-now only: platforms that refused the brand kit's thumbnail (going live was not affected). */
   @Expose() thumbnailWarnings?: string[];
+
+  /** Go-live (create / start) only: destinations that could not be set up while at least one other did (the stream is live). Absent when every destination worked. */
+  @Expose() destinationFailures?: DestinationFailure[];
 
   /** Create and schedule responses: the title / description was blank in the request and came from a brand kit's defaults. */
   @Expose() titleFromKit?: boolean;

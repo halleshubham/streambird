@@ -4128,3 +4128,35 @@ video.chroma-preview {
 .ad-off-badge { margin-left: 8px; vertical-align: middle; font-size: 11px; }
 .studio-tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); display: inline-block; }
 .studio-status-toast p.warn { border-color: var(--warning); }
+
+/* ---------- per-destination failure reasons (go-live refused or partly failed) ---------- */
+.dest-failures {
+  margin-top: 8px;
+  font-size: 13px;
+  text-align: left;
+}
+.dest-failures ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dest-failures li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--soft);
+  color: var(--text-h);
+}
+.dest-failure-who { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.dest-failure-reason { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; font-weight: 400; color: var(--danger-text); }
+.dest-failures-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.dest-failures-title { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-weight: 700; }
+.dest-failures--warn li { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.dest-failures--warn .dest-failure-reason { color: var(--text-h); }

@@ -135,6 +135,17 @@ export interface PlatformConnection {
   liveLinkUrl: string | null;
 }
 
+/** Why one destination could not be set up (422 body `message.destinations`; `Stream.destinationFailures` on a partial go-live). */
+export interface DestinationFailure {
+  connectionId: string;
+  platform: Platform;
+  /** The channel / Page name. */
+  label: string;
+  /** Short and safe to show (no tokens or raw platform bodies). */
+  message: string;
+  code?: 'token_expired' | 'not_connected' | 'live_not_enabled' | 'quota' | 'permission' | 'unknown';
+}
+
 export interface Destination {
   id: string;
   platformConnectionId: string;
@@ -166,6 +177,8 @@ export interface Stream {
   thumbnailKit?: { id: string; name: string } | null;
   /** Go live now only: platforms that refused the brand kit's thumbnail (going live was not affected). */
   thumbnailWarnings?: string[];
+  /** Go live / start only: destinations that failed while at least one other went live (absent when all worked). */
+  destinationFailures?: DestinationFailure[];
   /** Create responses: the title / description was left blank and came from this brand kit's defaults. */
   titleFromKit?: boolean;
   descriptionFromKit?: boolean;

@@ -16,10 +16,11 @@ import { rememberThumbnailNotice } from '../lib/thumbnailNotice';
 import { GuestEmailsField } from '../components/GuestEmailsField';
 import { DURATION_OPTIONS, browserTimeZone, parseEmails, toLocalInputValue } from '../lib/schedule';
 import { BirdLoader } from '../components/BirdLoader';
+import { DestinationFailures } from '../components/DestinationFailures';
 import { ApiError } from '../api/client';
 import { UploadLoader } from '../components/UploadLoader';
 import { useUpload } from '../lib/useUpload';
-import type { BrandKit, EffectiveLimits, PlatformConnection, PresetConfig, Resolution, StreamPreset } from '../types/api';
+import type { BrandKit, DestinationFailure, EffectiveLimits, PlatformConnection, PresetConfig, Resolution, StreamPreset } from '../types/api';
 import { DocsLink } from '../components/DocsLink';
 import { DestinationPicker } from '../components/host/DestinationPicker';
 import { Notice, PageHeader } from '../components/host/HostKit';
@@ -46,6 +47,7 @@ export function CreateStreamPage() {
   const [busy, setBusy] = useState(false);
   const { upload, run: runUpload } = useUpload();
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<DestinationFailure[]>([]);
   // "More options": the look and quality choices, folded away so the first screen is just a title and destinations.
   const [moreOpen, setMoreOpen] = useState(false);
   const [kits, setKits] = useState<BrandKit[]>([]);
@@ -155,6 +157,7 @@ export function CreateStreamPage() {
 
     setBusy(true);
     setError(null);
+    setFailures([]);
     try {
       if (mode === 'schedule') {
         const when = new Date(whenLocal);
@@ -234,6 +237,7 @@ export function CreateStreamPage() {
       navigate(`/streams/${stream.id}/studio`, presets && presets.length === 0 ? { state: { offerPreset: config } } : undefined);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to create stream.');
+      setFailures(err instanceof ApiError ? err.destinations : []);
       setBusy(false);
     }
   }
@@ -558,9 +562,12 @@ export function CreateStreamPage() {
           </div>
 
           {error && (
-            <p className="ha-error" role="alert">
-              {error}
-            </p>
+            <>
+              <p className="ha-error" role="alert">
+                {error}
+              </p>
+              <DestinationFailures items={failures} />
+            </>
           )}
           {upload && <UploadLoader fileName={upload.fileName} progress={upload.progress} />}
           <div className="ha-submit">

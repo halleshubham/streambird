@@ -8,7 +8,8 @@ import { PresetForm } from './PresetForm';
 import { DEFAULT_PRESET_VISIBILITY, destinationList, presetOptionsLine } from '../lib/presets';
 import { kitDefaultText } from '../lib/kitText';
 import { seedStudioFromPreset } from '../studio/useHostStudio';
-import type { BrandKit, EffectiveLimits, PlatformConnection, PresetConfig, StreamPreset } from '../types/api';
+import type { BrandKit, DestinationFailure, EffectiveLimits, PlatformConnection, PresetConfig, StreamPreset } from '../types/api';
+import { DestinationFailures } from './DestinationFailures';
 import { Badge, Button, confirm, toast } from './ui';
 
 /** Same ceiling as the server (src/presets: MAX_PRESETS_PER_ACCOUNT). */
@@ -39,8 +40,12 @@ export function PresetsSection({
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<DestinationFailure[]>([]);
   const maxResolution = limits?.maxResolution ?? 'hd';
-  const fail = (e: unknown, fallback: string) => setError(e instanceof ApiError ? e.message : fallback);
+  const fail = (e: unknown, fallback: string) => {
+    setError(e instanceof ApiError ? e.message : fallback);
+    setFailures(e instanceof ApiError ? e.destinations : []);
+  };
 
   async function goLive(preset: StreamPreset) {
     setStarting(preset.id);
@@ -217,9 +222,12 @@ export function PresetsSection({
         )}
       </div>
       {error && editing === null && (
-        <p className="ha-error" role="alert" style={{ marginTop: 12 }}>
-          {error}
-        </p>
+        <>
+          <p className="ha-error" role="alert" style={{ marginTop: 12 }}>
+            {error}
+          </p>
+          <DestinationFailures items={failures} />
+        </>
       )}
     </section>
   );

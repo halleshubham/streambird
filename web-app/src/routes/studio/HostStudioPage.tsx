@@ -56,6 +56,7 @@ import { PlatformBadge, PLATFORM_LABELS } from '../../components/PlatformBadge';
 import type { Platform, PlatformConnection, StreamStatusDestination } from '../../types/api';
 import { BirdLoader } from '../../components/BirdLoader';
 import { DocsLink } from '../../components/DocsLink';
+import { DestinationFailures } from '../../components/DestinationFailures';
 import { formatElapsed } from '../../studio/recorder';
 import { BirdBusy, isInProgress } from '../../components/BirdBusy';
 import { isTouchDevice } from '../../studio/cameraDevices';
@@ -209,6 +210,12 @@ function HostStudio() {
     startingScheduled,
     actions,
   } = useHostStudio(streamId);
+  // Some destinations could not be set up while others went live: a non-blocking warning with the reasons (dismissible).
+  const [failureWarnDismissed, setFailureWarnDismissed] = useState(false);
+  const failedDestinations = destinations.flatMap((d) => {
+    const c = connectionById.get(d.platformConnectionId);
+    return d.status === 'failed' && c ? [{ key: d.id, platform: c.platform, label: c.label, message: d.errorMessage ?? 'It could not be set up.' }] : [];
+  });
   const adsOffCount = adsPlan === 'custom' ? offAdPlacements(ads).length : 0; // dot on the Ads tab while a loaded ad is switched off
   const canvasSize = canvasSizeFor(RESOLUTIONS[resolution], orientation);
   const localMuted = participants.find((p) => p.id === 'local')?.audioEnabled === false;
@@ -1165,13 +1172,22 @@ function HostStudio() {
             onUseSlideLayout={() => actions.setLayout((LAYOUTS.find((l) => l.hasSlide) ?? LAYOUTS[0]).id as LayoutMode)}
           />
 
-          {(status || inviteMessage) && (
+          {(status || inviteMessage || (failedDestinations.length > 0 && !failureWarnDismissed)) && (
             <div className="studio-status-toast">
               {status && (
                 <p className={`status${status.isError ? ' error' : status.warn ? ' warn' : ''}`} role={status.warn ? 'status' : undefined} data-testid={status.warn ? 'studio-status-warn' : undefined}>
                   {isInProgress(status.text) && <BirdBusy overlay={!!status.busy} />}
                   {status.text}
                 </p>
+              )}
+              {status?.failures && <DestinationFailures items={status.failures} />}
+              {failedDestinations.length > 0 && !failureWarnDismissed && !ending && (
+                <DestinationFailures
+                  tone="warn"
+                  title={`${failedDestinations.length === 1 ? 'One destination' : 'Some destinations'} could not be set up, so your stream is not going there:`}
+                  items={failedDestinations}
+                  onDismiss={() => setFailureWarnDismissed(true)}
+                />
               )}
               {inviteMessage && <p className={`status${inviteMessage.isError ? ' error' : ''}`}>{inviteMessage.text}</p>}
             </div>

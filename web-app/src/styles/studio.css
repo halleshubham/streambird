@@ -849,3 +849,22 @@
   background: #fbbf24;
   display: inline-block;
 }
+
+/* Destination warning (some destinations could not be set up): same amber as the ad switched-off status. */
+.studio-shell .studio-status-toast .dest-failures {
+  margin: 0;
+  max-width: 520px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #451a03;
+  color: #fde68a;
+  border: 1px solid #d97706;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+.studio-shell .studio-status-toast .dest-failures-title { color: #fde68a; background: none; border: 0; padding: 0; box-shadow: none; font-size: 13px; font-weight: 700; }
+.studio-shell .studio-status-toast .dest-failures li { background: rgba(0, 0, 0, 0.25); border-color: #d97706; color: #fde68a; }
+.studio-shell .studio-status-toast .dest-failure-reason { color: #fde68a; }
+.studio-shell .studio-status-toast .dest-failures .icon-btn { color: #fde68a; }
+.studio-shell .studio-status-toast .dest-failures-head { align-items: center; }
+.studio-shell .studio-status-toast .dest-failures-title { margin: 0; flex: 1; }
+.studio-shell .studio-status-toast .dest-failure-who { gap: 6px; }
