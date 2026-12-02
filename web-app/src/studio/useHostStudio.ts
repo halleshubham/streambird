@@ -7,6 +7,7 @@ import {
   stepLowerThirdProgress,
 } from './lowerThird';
 import type { LowerThirdPreset, LowerThirdSettings } from './lowerThird';
+import { HEADLINE_MAX_LENGTH, drawHeadlineBar, drawNameBar } from './newsDebate';
 import { drawPoweredBy, poweredByBox } from './poweredBy';
 import { ClockOverlay, DEFAULT_CLOCK, LEGACY_CLOCK_LOOK, clockFromKit, clockNow, normalizeClock, type Box, type ClockSettings } from './clock';
 import { loadAnimatedLogo, type AnimatedFailReason, type AnimatedLogo } from './animatedLogo';
@@ -204,6 +205,8 @@ interface TileStyle {
   fit: 'cover';
   radius: number;
   theme: CanvasTheme;
+  /** False when the layout draws its own name bar under the tile (TV news debate): no name pill over the picture. */
+  nameLabel?: boolean;
 }
 
 /** A named, saved bundle of layout + branding settings -- session-lifetime only (see useHostStudio scenes state). */
@@ -268,6 +271,8 @@ interface PersistedStudioState {
   scenes: Scene[];
   lowerThird: LowerThirdSettings;
   lowerThirdPresets: LowerThirdPreset[];
+  /** The TV news debate layout's headline (per stream, like the ticker). Absent in state saved before it existed = empty. */
+  headline: string;
   logoDataUrl: string | null;
   wentLive: boolean;
   /** The brand kit applied to this stream: undefined = never chosen (the destination's or default kit is applied once), null = chosen manual. */
@@ -487,6 +492,9 @@ export function useHostStudio(streamId: string | undefined) {
   /** Lower-third text and look (kept per stream in this browser), the banner on/off state, and saved texts. */
   const [lowerThird, setLowerThirdState] = useState<LowerThirdSettings>({ ...DEFAULT_LOWER_THIRD });
   const lowerThirdRef = useRef<LowerThirdSettings>({ ...DEFAULT_LOWER_THIRD });
+  /** Headline text of the TV news debate layout (per stream, kept in this browser). */
+  const [headline, setHeadlineState] = useState('');
+  const headlineRef = useRef('');
   const [lowerThirdLive, setLowerThirdLive] = useState(false);
   const lowerThirdLiveRef = useRef(false);
   const lowerThirdProgressRef = useRef(0);
@@ -797,6 +805,20 @@ export function useHostStudio(streamId: string | undefined) {
     ctx.globalAlpha = 1;
   }
 
+  /** Where the logo is (or would be) drawn on a canvas of width w; null with no logo. */
+  function logoBoxFor(w: number): Rect | null {
+    const b = brandingRef.current;
+    if (!b.logoImg) return null;
+    const logoW = b.logoImg.naturalWidth * (b.logoSize / b.logoImg.naturalHeight);
+    return { x: b.logoPosition === 'right' ? w - 16 - logoW : 16, y: 16, w: logoW, h: b.logoSize };
+  }
+
+  /** The TV news debate layout for this frame: headline on or off (empty text = no bar), logo avoided, and the ticker's strip kept free. */
+  function newsDebateGeometry(w: number, h: number, count: number) {
+    const reserve = brandingRef.current.newsText ? newsBarHeight(brandingRef.current.newsFontSize) : 0;
+    return computeLayout('news-debate', w, h - reserve, count, { headline: headlineRef.current.trim().length > 0, logo: logoBoxFor(w) });
+  }
+
   /**
    * The on-air date and time. Drawn on the scene (ctxRef.current: the shrunken picture's own layer while an ad shrinks it, so
    * it follows the picture and no ad hides it; otherwise the canvas itself), after the logo and before the name banner. It
@@ -808,11 +830,7 @@ export function useHostStudio(streamId: string | undefined) {
     if (!settings.enabled) return;
     const avoid: Box[] = [];
     const b = brandingRef.current;
-    let logoBox: Box | null = null;
-    if (b.logoImg) {
-      const logoW = b.logoImg.naturalWidth * (b.logoSize / b.logoImg.naturalHeight);
-      logoBox = { x: b.logoPosition === 'right' ? w - 16 - logoW : 16, y: 16, w: logoW, h: b.logoSize };
-    }
+    const logoBox: Box | null = logoBoxFor(w);
     const toScene = (r: Box): Box => {
       if (!sceneBox) return r;
       const kx = w / sceneBox.w;
@@ -822,6 +840,11 @@ export function useHostStudio(streamId: string | undefined) {
     const tickerBar = b.newsText ? newsBarHeight(b.newsFontSize) : 0;
     if (tickerBar > 0) avoid.push(toScene({ x: 0, y: h - tickerBar, w, h: tickerBar }));
     if (showMarkRef.current) avoid.push(toScene(poweredByBox(w, h, tickerBar)));
+    // The TV news debate headline bar (scene space, like the logo).
+    if (layoutModeRef.current === 'news-debate') {
+      const bar = newsDebateGeometry(w, h, 1).headline;
+      if (bar) avoid.push(bar);
+    }
     // The compact text goes under the logo (and always keeps clear of it); the pill keeps clear of it by stepping away.
     clockOverlayRef.current!.draw(ctxRef.current!, w, h, settings, clockNow(), avoid, undefined, logoBox);
   }
@@ -1049,7 +1072,7 @@ export function useHostStudio(streamId: string | undefined) {
     const t = Math.min((now - p.joinedAt) / slideDuration, 1);
     const eased = easeOutCubic(t);
 
-    if (boxH > 12 && w > 60) {
+    if (boxH > 12 && w > 60 && style?.nameLabel !== false) {
       const radius = boxH / 2;
       const badgeD = boxH - 8;
       const padX = 4;
@@ -1196,11 +1219,19 @@ export function useHostStudio(streamId: string | undefined) {
       pinnedIdRef.current,
     );
     // The 4-to-8 panel layouts arrange themselves for the number of people actually on stage.
-    const geo = computeLayout(layout, w, h - reserve, people.length);
+    const geo = layout === 'news-debate' ? newsDebateGeometry(w, h, people.length) : computeLayout(layout, w, h - reserve, people.length);
     if (geo.slide) drawSlideArea(geo.slide, screen, theme);
-    const style: TileStyle = { fit: 'cover', radius: theme.radius, theme };
+    const style: TileStyle = { fit: 'cover', radius: theme.radius, theme, ...(geo.nameBars ? { nameLabel: false } : {}) };
+    const ctx = ctxRef.current!;
+    if (geo.headline) drawHeadlineBar(ctx, geo.headline, headlineRef.current.trim(), theme);
     people.slice(0, geo.people.length).forEach((p, i) => {
       const t = geo.people[i];
+      const bar = geo.nameBars?.[i];
+      if (bar) {
+        // A see-through (keyed, no picture of its own) tile has no card, so the bar must not reach up behind it.
+        const seeThrough = !!p.videoEl.videoWidth && isKeyed(p) && !p.chromaBg;
+        drawNameBar(ctx, bar, p.displayName, theme, seeThrough ? 0 : Math.round(Math.min(t.w, t.h) * 0.04 * theme.radius) + 1);
+      }
       drawCell(p, t.x, t.y, t.w, t.h, now, style);
     });
   }
@@ -1628,6 +1659,10 @@ export function useHostStudio(streamId: string | undefined) {
           setLowerThirdState(lt);
         }
         if (saved.lowerThirdPresets) setLowerThirdPresets(normalizePresets(saved.lowerThirdPresets));
+        if (typeof saved.headline === 'string') {
+          headlineRef.current = saved.headline.slice(0, HEADLINE_MAX_LENGTH);
+          setHeadlineState(headlineRef.current);
+        }
         if (saved.chroma) hostChromaRef.current.settings = normalizeChroma(saved.chroma);
         const savedBg = loadSavedChromaBg(streamRow.id);
         if (savedBg) {
@@ -2773,6 +2808,14 @@ export function useHostStudio(streamId: string | undefined) {
     setBranding((b) => ({ ...b, newsText: trimmed }));
   }
 
+  /** The TV news debate headline: kept as typed (so spaces survive typing), shown trimmed; empty hides the bar. */
+  function setHeadline(text: string) {
+    const next = text.slice(0, HEADLINE_MAX_LENGTH);
+    headlineRef.current = next;
+    setHeadlineState(next);
+    if (streamIdRef.current) savePersisted(streamIdRef.current, { headline: next });
+  }
+
   function setLowerThird(patch: Partial<LowerThirdSettings>) {
     const next = normalizeLowerThird({ ...lowerThirdRef.current, ...patch });
     lowerThirdRef.current = next;
@@ -3625,6 +3668,7 @@ export function useHostStudio(streamId: string | undefined) {
     lowerThird,
     lowerThirdLive,
     lowerThirdPresets,
+    headline,
     cutoutState,
     cutoutError,
     recordingSince,
@@ -3710,6 +3754,7 @@ export function useHostStudio(streamId: string | undefined) {
       saveScene,
       applyScene,
       setLowerThird,
+      setHeadline,
       showLowerThird,
       hideLowerThird,
       saveLowerThirdPreset,

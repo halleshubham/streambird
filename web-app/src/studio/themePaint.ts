@@ -60,6 +60,15 @@ function paintPattern(ctx: CanvasRenderingContext2D, theme: CanvasTheme, w: numb
       for (let x = step; x < w; x += step) line(x, 0, x, h);
       break;
     }
+    case 'diamonds': {
+      // A quilted lattice: two sets of diagonals crossing at 45 degrees.
+      const step = 64 * unit;
+      for (let d = -h; d < w + h; d += step) {
+        line(d, h, d + h, 0);
+        line(d, 0, d + h, h);
+      }
+      break;
+    }
     default:
       break;
   }

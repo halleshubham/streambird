@@ -37,13 +37,14 @@ test.describe('layouts', () => {
 
   test('cover the four show types, with at least 10 framed layouts plus the two classic ones', () => {
     expect(framed.length).toBeGreaterThanOrEqual(10);
-    expect(new Set(framed.map((l) => l.group))).toEqual(new Set(['Podcast', 'Podcast + slides', 'Anchor + slides', 'Panel + slides', 'Panel: 4 to 8', 'Panel + slides: 4 to 8']));
+    expect(new Set(framed.map((l) => l.group))).toEqual(new Set(['News', 'Podcast', 'Podcast + slides', 'Anchor + slides', 'Panel + slides', 'Panel: 4 to 8', 'Panel + slides: 4 to 8']));
     expect(LAYOUTS.filter((l) => l.group === 'Classic').map((l) => l.id)).toEqual(['grid', 'spotlight']);
     expect(new Set(LAYOUTS.map((l) => l.id)).size).toBe(LAYOUTS.length);
     // 1 host + 1 guest, with and without a slideshow; an anchor with slides; 1 host + 3 guests with slides.
     expect(framed.filter((l) => l.group === 'Podcast').every((l) => l.maxPeople === 2 && !l.hasSlide)).toBe(true);
     expect(framed.filter((l) => l.group === 'Podcast + slides').every((l) => l.maxPeople === 2 && l.hasSlide)).toBe(true);
     expect(framed.filter((l) => l.group === 'Anchor + slides').every((l) => l.maxPeople === 1 && l.hasSlide)).toBe(true);
+    expect(framed.filter((l) => l.group === 'News').map((l) => [l.id, l.maxPeople, l.hasSlide])).toEqual([['news-debate', 5, false]]);
     expect(framed.filter((l) => l.group === 'Panel + slides').every((l) => l.maxPeople === 4 && l.hasSlide)).toBe(true);
     // 4 to 8 people, scalable, with and without a slideshow.
     const big = framed.filter((l) => l.group === 'Panel: 4 to 8');
@@ -79,7 +80,7 @@ test.describe('layouts', () => {
         const geo = computeLayout(layout.id, w, h);
         expect(geo.people.length).toBe(layout.maxPeople);
         expect(!!geo.slide).toBe(layout.hasSlide);
-        const all = [...(geo.slide ? [geo.slide] : []), ...geo.people];
+        const all = [...(geo.slide ? [geo.slide] : []), ...geo.people, ...(geo.headline ? [geo.headline] : []), ...(geo.nameBars ?? [])];
         for (const rect of all) expect(inside(rect, w, h), `${layout.id} ${w}x${h} ${JSON.stringify(rect)}`).toBe(true);
         // Inset ("pip") layouts put small tiles over a large one on purpose; every other layout is collision-free.
         const insetLayout = layout.id.endsWith('-pip');

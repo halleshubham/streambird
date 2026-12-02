@@ -43,6 +43,8 @@ describe('toPhoneCommand (support command -> phone command)', () => {
     expect(unsupported.sort()).toEqual(['layout.set', 'wallpaper.dim']);
     const all = { kit: true, logo: true, lowerThird: true };
     expect(toPhoneCommand(cmd('layout.set', { mode: 'grid' }), all)).toEqual({ supported: false, error: PHONE_UNSUPPORTED_ERROR });
+    // The phone app has no layouts at all, so a new web layout needs no mapping: it is answered the same way.
+    expect(toPhoneCommand(cmd('layout.set', { mode: 'news-debate' }), all)).toEqual({ supported: false, error: PHONE_UNSUPPORTED_ERROR });
     expect(toPhoneCommand(cmd('wallpaper.dim', { n: 10 }), all)).toEqual({ supported: false, error: PHONE_UNSUPPORTED_ERROR });
   });
   const KIT = '11111111-1111-4111-8111-111111111111';
