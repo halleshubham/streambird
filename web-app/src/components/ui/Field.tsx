@@ -7,6 +7,8 @@ interface FieldShellProps {
   hint?: ReactNode;
   /** An error message: the control gets aria-invalid and the message is announced (role=alert). */
   error?: ReactNode;
+  /** A visible "n / max" character counter under the control (the limit is the server's; nothing is cut off here). */
+  counter?: { value: number; max: number; testId?: string };
   id?: string;
   className?: string;
   children: (control: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode;
@@ -18,7 +20,7 @@ interface FieldShellProps {
  * or use the ready-made Input / TextArea / SelectField below. The label is a real <label for>,
  * so `getByLabel('Stream title')` keeps working.
  */
-export function Field({ label, hint, error, id, className, children }: FieldShellProps) {
+export function Field({ label, hint, error, counter, id, className, children }: FieldShellProps) {
   const auto = useId();
   const fieldId = id ?? auto;
   const hintId = hint ? `${fieldId}-hint` : undefined;
@@ -30,10 +32,21 @@ export function Field({ label, hint, error, id, className, children }: FieldShel
         {label}
       </label>
       {children({ id: fieldId, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
-      {hint && (
-        <p id={hintId} className="ui-field-hint">
-          {hint}
-        </p>
+      {(hint || counter) && (
+        <div className="ui-field-meta">
+          {hint ? (
+            <p id={hintId} className="ui-field-hint">
+              {hint}
+            </p>
+          ) : (
+            <span />
+          )}
+          {counter && (
+            <span className={cx('ui-field-counter', counter.value > counter.max && 'ui-field-counter--over')} data-testid={counter.testId}>
+              {counter.value} / {counter.max}
+            </span>
+          )}
+        </div>
       )}
       {error && (
         <p id={errId} className="ui-field-error" role="alert">
@@ -44,19 +57,19 @@ export function Field({ label, hint, error, id, className, children }: FieldShel
   );
 }
 
-type Extra = { label: ReactNode; hint?: ReactNode; error?: ReactNode; fieldClassName?: string };
+type Extra = { label: ReactNode; hint?: ReactNode; error?: ReactNode; counter?: FieldShellProps['counter']; fieldClassName?: string };
 
-export function Input({ label, hint, error, fieldClassName, className, id, ...rest }: Extra & InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ label, hint, error, counter, fieldClassName, className, id, ...rest }: Extra & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <Field label={label} hint={hint} error={error} id={id} className={fieldClassName}>
+    <Field label={label} hint={hint} error={error} counter={counter} id={id} className={fieldClassName}>
       {(c) => <input className={cx('ui-input', className)} {...c} {...rest} />}
     </Field>
   );
 }
 
-export function TextArea({ label, hint, error, fieldClassName, className, id, ...rest }: Extra & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextArea({ label, hint, error, counter, fieldClassName, className, id, ...rest }: Extra & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
-    <Field label={label} hint={hint} error={error} id={id} className={fieldClassName}>
+    <Field label={label} hint={hint} error={error} counter={counter} id={id} className={fieldClassName}>
       {(c) => <textarea className={cx('ui-input ui-textarea', className)} {...c} {...rest} />}
     </Field>
   );

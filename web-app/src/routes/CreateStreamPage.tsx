@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, ChevronDown, Radio, Save } from 'lucide-react';
 import { listConnections } from '../api/connections';
 import { listBrandKits } from '../api/assets';
@@ -26,15 +26,20 @@ import { DestinationPicker } from '../components/host/DestinationPicker';
 import { Notice, PageHeader } from '../components/host/HostKit';
 import { Button, Card, Field, Input, SelectField, TextArea, buttonClass } from '../components/ui';
 
+/** The API's limits for a stream title and description (CreateStreamDto / ScheduleStreamDto); shown as counters, enforced by the server. */
+const TITLE_MAX = 200;
+const DESCRIPTION_MAX = 5000;
+
 export function CreateStreamPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [connections, setConnections] = useState<PlatformConnection[] | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'unlisted' | 'private'>('public');
   const [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [mode, setMode] = useState<'now' | 'schedule'>('now');
+  const [mode, setMode] = useState<'now' | 'schedule'>(searchParams.get('mode') === 'schedule' ? 'schedule' : 'now'); // Home's Schedule card opens the Schedule tab
   const [whenLocal, setWhenLocal] = useState(() => toLocalInputValue(new Date(Date.now() + 60 * 60_000)));
   const [duration, setDuration] = useState(60);
   const [guestNotes, setGuestNotes] = useState('');
@@ -126,7 +131,7 @@ export function CreateStreamPage() {
       await createPreset(name, currentConfig());
       setPresetNaming(false);
       setPresetName('');
-      setPresetNote(`Saved "${name}". Find it on your dashboard under Ready when you are.`);
+      setPresetNote(`Saved "${name}". Find it on Home under Ready when you are.`);
       listPresets().then(setPresets).catch(() => {});
     } catch (err) {
       setPresetNote(err instanceof ApiError ? err.message : 'Could not save the preset.');
@@ -272,7 +277,7 @@ export function CreateStreamPage() {
         {header}
         <Card className="ha-form" style={{ padding: 32, gap: 28 }}>
           {tabs}
-          <Input id="title" label="Title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What are you streaming?" />
+          <Input id="title" label="Title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What are you streaming?" counter={{ value: title.length, max: TITLE_MAX, testId: 'title-counter' }} />
           <div className="ha-empty-dest">
             <h3>Where should this stream go?</h3>
             <p>You have not connected a platform yet. Connect one to pick it as a destination, or paste a custom RTMP address.</p>
@@ -319,6 +324,7 @@ export function CreateStreamPage() {
               setTitle(e.target.value);
             }}
             placeholder="Untitled stream"
+            counter={{ value: title.length, max: TITLE_MAX, testId: 'title-counter' }}
             className="ha-title-input"
             hint={titleKitNote ? <span data-testid="title-kit-note">From brand kit {titleKitNote}. Edit it to change it for this stream only.</span> : undefined}
           />
@@ -387,6 +393,7 @@ export function CreateStreamPage() {
                 }}
                 placeholder="What's this stream about?"
                 rows={3}
+                counter={{ value: description.length, max: DESCRIPTION_MAX, testId: 'description-counter' }}
                 hint={descriptionKitNote ? <span data-testid="description-kit-note">From brand kit {descriptionKitNote}. Edit it to change it for this stream only.</span> : undefined}
               />
 

@@ -107,7 +107,7 @@ export function PresetsSection({
   async function remove(preset: StreamPreset) {
     const ok = await confirm({
       title: `Delete the preset "${preset.name}"?`,
-      body: 'Its card disappears from your dashboard. Streams you already made from it are not affected.',
+      body: 'Its card disappears from Home. Streams you already made from it are not affected.',
       confirmLabel: 'Delete preset',
       cancelLabel: 'Keep preset',
       destructive: true,

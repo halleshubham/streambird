@@ -81,3 +81,11 @@ export function dayHeading(iso: string, now: Date = new Date()): string {
   if (days === 1) return 'Tomorrow';
   return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
+
+/**
+ * A scheduled stream is "used" once it has left the Scheduled state: started (live), finished or cancelled. The plain stream
+ * list already carries those rows (`isScheduledEvent`), so the Upcoming page Used tab needs no extra endpoint.
+ */
+export function isUsedScheduledStream(s: { isScheduledEvent: boolean; status: string }): boolean {
+  return s.isScheduledEvent && s.status !== 'scheduled';
+}

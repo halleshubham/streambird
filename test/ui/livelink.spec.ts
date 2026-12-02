@@ -4,7 +4,7 @@ import * as crypto from 'crypto';
 const CONTROL = `http://127.0.0.1:${process.env.UI_CONTROL_PORT ?? 4311}`;
 const APP = `http://127.0.0.1:${process.env.UI_APP_PORT ?? 4310}`;
 
-test('Connections page shows each YouTube/Facebook connection its permanent live link, with a working Copy button', async ({ page, context }) => {
+test('Destinations page shows each YouTube/Facebook connection its permanent live link, with a working Copy button', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: APP });
   const email = `ui-${crypto.randomBytes(5).toString('hex')}@test.dev`;
   const headers = { Origin: APP };

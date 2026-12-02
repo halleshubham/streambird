@@ -149,7 +149,7 @@ export class PlatformConnectionsController {
    * to smuggle the account id through `state` itself, unlike a scheme
    * with no existing session to lean on. A full-page browser redirect,
    * not a fetch() the frontend can catch, so every failure path redirects
-   * back to the connections page with an error flag instead of throwing.
+   * back to the Destinations page with an error flag instead of throwing.
    */
   @Get('youtube/callback')
   @BlockedWhenImpersonating('connections')

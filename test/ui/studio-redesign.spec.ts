@@ -53,7 +53,7 @@ test.describe('host studio chrome', () => {
     await page.keyboard.press('ArrowRight');
     await expect(tabs.getByRole('tab', { name: /^Look/ })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('End');
-    await expect(tabs.getByRole('tab', { name: 'Ads' })).toBeFocused();
+    await expect(tabs.getByRole('tab', { name: 'Notes' })).toBeFocused();
     await page.keyboard.press('Home');
     await expect(tabs.getByRole('tab', { name: /^People/ })).toHaveAttribute('aria-selected', 'true');
   });
@@ -122,6 +122,11 @@ test.describe('host studio chrome', () => {
     await page.getByRole('button', { name: 'End stream' }).click();
     await page.getByRole('button', { name: 'End stream' }).last().click(); // the confirm dialog's button
     await expect(page.getByTestId('stream-ended')).toBeVisible({ timeout: 15_000 });
+    // Persistent: no automatic redirect (it used to leave after 1.5 s); the host chooses when to go home.
+    await expect(page.getByRole('heading', { name: 'This stream has ended' })).toBeVisible();
+    await page.waitForTimeout(3000);
+    await expect(page).toHaveURL(new RegExp(`/streams/${stream.id}/studio$`));
+    await expect(page.getByRole('link', { name: 'Return to Home' })).toHaveAttribute('href', '/dashboard');
   });
 });
 

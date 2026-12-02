@@ -89,7 +89,7 @@ export function LegalLayout({ title, updated, children }: { title: string; updat
           <p className="legal-updated">{updated}</p>
           {children}
           <p className="legal-back">
-            {status === 'authenticated' ? <Link to="/dashboard">Back to dashboard</Link> : <Link to="/login">Back to sign in</Link>}
+            {status === 'authenticated' ? <Link to="/dashboard">Back to Home</Link> : <Link to="/login">Back to sign in</Link>}
           </p>
         </article>
       </main>

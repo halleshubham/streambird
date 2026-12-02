@@ -43,6 +43,9 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Clock,
+  CircleHelp,
+  NotebookPen,
+  Shapes,
 } from 'lucide-react';
 import { useHostStudio, RESOLUTIONS, MAX_SLIDES } from '../../studio/useHostStudio';
 import { SlideControls } from '../../components/SlideControls';
@@ -71,6 +74,10 @@ import { ClockFields } from '../../components/ClockFields';
 import { SupportControlPage } from './SupportControlPage';
 import { offAdPlacements } from '../../studio/adOff';
 import { UploadLoader } from '../../components/UploadLoader';
+import { EndScreen, InviteShare, NotesPanel, QrPanel, StageBadges } from '../../components/StudioWidgets';
+import { totalViewers } from '../../studio/stageBadges';
+import { docsUrl } from '../../docs';
+import { STUDIO_TIPS } from '../../lib/tips';
 import { useUpload } from '../../lib/useUpload';
 import '../../styles/studio.css';
 
@@ -84,7 +91,7 @@ function goLiveNames(destinations: StreamStatusDestination[], byId: Map<string, 
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-type SideTabId = 'people' | 'look' | 'titles' | 'scenes' | 'ads';
+type SideTabId = 'people' | 'look' | 'titles' | 'scenes' | 'ads' | 'widgets' | 'notes';
 const SIDE_TAB_KEY = 'streambird:studio:sidetab:v1';
 const DRAWER_KEY = 'streambird:studio:drawer:v1';
 const PHONE_QUERY = '(max-width: 720px)';
@@ -103,9 +110,11 @@ function useIsPhone(): boolean {
 const SIDE_TABS: Array<{ id: SideTabId; label: string; icon: typeof Users }> = [
   { id: 'people', label: 'People', icon: Users },
   { id: 'look', label: 'Look', icon: Palette },
-  { id: 'titles', label: 'Titles', icon: TextCursorInput },
+  { id: 'titles', label: 'Banners', icon: TextCursorInput }, // was "Titles": the id (and its element ids) stay, only the label changed
   { id: 'scenes', label: 'Scenes', icon: Clapperboard },
   { id: 'ads', label: 'Ads', icon: Megaphone },
+  { id: 'widgets', label: 'Widgets', icon: Shapes },
+  { id: 'notes', label: 'Notes', icon: NotebookPen },
 ];
 
 /**
@@ -159,6 +168,14 @@ function HostStudio() {
     stream,
     status,
     inviteMessage,
+    lastInvite,
+    maxGuests,
+    liveSince,
+    streamEnded,
+    lastRecording,
+    qr,
+    qrShown,
+    defaultQrUrl,
     participants,
     layoutMode,
     orientation,
@@ -267,7 +284,7 @@ function HostStudio() {
     try {
       await createPreset(name, offer);
       setOffer(null);
-      setOfferNote(`Saved "${name}". Next time, go live in one tap from your dashboard.`);
+      setOfferNote(`Saved "${name}". Next time, go live in one tap from Home.`);
     } catch (e) {
       setOfferNote(e instanceof ApiError ? e.message : 'Could not save the preset.');
     } finally {
@@ -284,7 +301,7 @@ function HostStudio() {
     const t = setTimeout(() => setTourOpen(true), 700);
     return () => clearTimeout(t);
   }, [loading, stream?.whipUrl]);
-  // The panels beside the picture (People, Look, Titles, Scenes, Ads): one open at a time, so nothing needs scrolling to reach.
+  // The panels beside the picture (People, Look, Banners, Scenes, Ads, Widgets, Notes): one open at a time, so nothing needs scrolling to reach.
   const [sideTab, setSideTab] = useState<SideTabId>(() => {
     try {
       const saved = localStorage.getItem(SIDE_TAB_KEY);
@@ -358,8 +375,28 @@ function HostStudio() {
       setInviteOptionsNote(savedInvitePassword ? 'You changed the password but have not saved it. Press Save, then create the invite.' : 'Press Save to set the password, then create the invite.');
       return;
     }
-    void actions.createInviteLink(requireInvitePassword ? savedInvitePassword : undefined);
+    // The invite is copied as before; the popover then opens with Email / WhatsApp / Copy buttons for it.
+    void actions.createInviteLink(requireInvitePassword ? savedInvitePassword : undefined).then((url) => {
+      if (url) setInviteOptionsOpen(true);
+    });
   }
+
+  // The invite popover (it opens by itself after an invite is made) closes on Escape or a click anywhere outside it.
+  useEffect(() => {
+    if (!inviteOptionsOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.studio-invite-group')) setInviteOptionsOpen(false);
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setInviteOptionsOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [inviteOptionsOpen]);
 
   async function copyWatchUrl(id: string, url: string) {
     try {
@@ -481,6 +518,7 @@ function HostStudio() {
           </button>
           {inviteOptionsOpen && (
             <div className="studio-popover" role="dialog" aria-label="Invite link settings">
+              <InviteShare invite={lastInvite} title={stream?.title ?? 'my stream'} maxGuests={maxGuests} />
               <label className="checkbox-row">
                 <input type="checkbox" checked={requireInvitePassword} onChange={(e) => toggleInvitePassword(e.target.checked)} />
                 Require a password to join
@@ -596,7 +634,7 @@ function HostStudio() {
   if (loading) {
     return (
       <div className="studio-page studio-shell">
-        <BirdLoader loading compact />
+        <BirdLoader loading compact label="Entering the studio…" tips={STUDIO_TIPS} />
       </div>
     );
   }
@@ -607,7 +645,7 @@ function HostStudio() {
         <p className="error">{loadError ?? 'Could not load this stream.'}</p>
         {impersonation && (
           <p data-testid="studio-support-note">
-            The live studio cannot be opened during a support session. <Link to="/dashboard">Back to the dashboard</Link>
+            The live studio cannot be opened during a support session. <Link to="/dashboard">Back to Home</Link>
           </p>
         )}
       </div>
@@ -628,6 +666,9 @@ function HostStudio() {
           </span>
         )}
         <DocsLink page="host-studio" className="studio-docs-link">Studio guide</DocsLink>
+        <a href={docsUrl()} target="_blank" rel="noopener noreferrer" className="studio-docs-link studio-help-link" aria-label="Help (opens the StreamBird docs)" data-testid="studio-help">
+          <CircleHelp size={14} aria-hidden="true" /> Help
+        </a>
         <span className="studio-topbar-spacer" />
         {inviteControls}
         {selectControls}
@@ -644,7 +685,7 @@ function HostStudio() {
           aria-label="Customize"
           aria-expanded={customizeOpen}
           aria-controls="studio-side-panels"
-          title="People, look, titles, scenes and ads"
+          title="People, look, banners, scenes, ads, widgets and notes"
           onClick={() => setCustomizeOpen((o) => !o)}
         >
           <SlidersHorizontal size={16} aria-hidden="true" /> <span>Customize</span>
@@ -773,12 +814,22 @@ function HostStudio() {
       <div className="studio-main" style={{ '--studio-top': `${topbarOffset}px` } as CSSProperties}>
         <div className="studio-main-video">
           <div className="studio-video-wrap">
-            <canvas
-              ref={canvasRef}
-              width={canvasSize.width}
-              height={canvasSize.height}
-              className={`studio-canvas${orientation === 'portrait' ? ' studio-canvas--portrait' : ''}`}
-            />
+            <div className="studio-stage">
+              <canvas
+                ref={canvasRef}
+                width={canvasSize.width}
+                height={canvasSize.height}
+                className={`studio-canvas${orientation === 'portrait' ? ' studio-canvas--portrait' : ''}`}
+              />
+              <StageBadges
+                isLive={isLive}
+                liveSince={liveSince}
+                viewers={totalViewers(destinations)}
+                sent={sendQuality ? { width: sendQuality.width, height: sendQuality.height } : null}
+                canvas={canvasSize}
+                limited={sendQuality?.state === 'limited'}
+              />
+            </div>
           </div>
 
           <p className="docs-hint studio-layout-note">
@@ -821,6 +872,12 @@ function HostStudio() {
             ))}
           </div>
           <div role="tabpanel" id="studio-panel-people" aria-labelledby="studio-tab-people" hidden={sideTab !== 'people'}>
+                  <div className="panel studio-people-invite">
+                    <button type="button" className="icon-btn icon-btn--accent" onClick={createInvite} data-testid="people-copy-invite">
+                      <Copy size={14} /> Copy invite link
+                    </button>
+                    <p className="field-hint">Guests join with the link, no download. {requireInvitePassword && savedInvitePassword ? 'The password you saved is asked for.' : 'Set a password with the lock in the top bar.'}</p>
+                  </div>
                   <div className="panel">
                     <label className="studio-section-label">Participants</label>
                     <div className="participant-list">
@@ -1124,7 +1181,7 @@ function HostStudio() {
           <div role="tabpanel" id="studio-panel-titles" aria-labelledby="studio-tab-titles" hidden={sideTab !== 'titles'}>
                   <div className="panel studio-headline" data-testid="studio-headline">
                     <label className="studio-section-label" htmlFor="headlineInput">
-                      <TextCursorInput size={14} /> Headline (TV news debate layout)
+                      <TextCursorInput size={14} /> Headline
                     </label>
                     <input
                       id="headlineInput"
@@ -1134,10 +1191,15 @@ function HostStudio() {
                       value={headline}
                       onChange={(e) => actions.setHeadline(e.target.value)}
                     />
-                    <p className="field-hint">
-                      {layoutMode === 'news-debate'
-                        ? 'Shown in the bar across the top. Leave it empty to hide the bar and give the tiles its space.'
-                        : 'Shown in the bar across the top of the TV news debate layout (choose it in the Layout menu). Empty hides the bar.'}
+                    <p className="field-hint studio-hint-row">
+                      <span>
+                        {layoutMode === 'news-debate'
+                          ? 'Shown in the bar across the top. Empty hides the bar.'
+                          : 'Shown in the top bar of the TV news debate layout. Empty hides the bar.'}
+                      </span>
+                      <span className="studio-counter" data-testid="headline-counter">
+                        {headline.length} / {HEADLINE_MAX_LENGTH}
+                      </span>
                     </p>
                   </div>
                   <LowerThirdPanel allowed={canLowerThird} settings={lowerThird} live={lowerThirdLive} presets={lowerThirdPresets} actions={actions} />
@@ -1174,6 +1236,12 @@ function HostStudio() {
           </div>
           <div role="tabpanel" id="studio-panel-ads" aria-labelledby="studio-tab-ads" hidden={sideTab !== 'ads'}>
             <AdsPanel plan={adsPlan} ads={ads} kit={brandKits.find((k) => k.id === activeKitId) ?? null} orientation={orientation} shrink={adsShrink} actions={actions} />
+          </div>
+          <div role="tabpanel" id="studio-panel-widgets" aria-labelledby="studio-tab-widgets" hidden={sideTab !== 'widgets'}>
+            <QrPanel qr={qr} shown={qrShown} defaultUrl={defaultQrUrl} onChange={actions.setQr} onShown={actions.setQrShown} />
+          </div>
+          <div role="tabpanel" id="studio-panel-notes" aria-labelledby="studio-tab-notes" hidden={sideTab !== 'notes'}>
+            <NotesPanel streamId={stream.id} />
           </div>
         </aside>
 
@@ -1298,7 +1366,7 @@ function HostStudio() {
           aria-label="Customize"
           aria-expanded={customizeOpen}
           aria-controls="studio-side-panels"
-          title="People, look, titles, scenes and ads"
+          title="People, look, banners, scenes, ads, widgets and notes"
           onClick={() => setCustomizeOpen((o) => !o)}
         >
           <SlidersHorizontal size={20} /> <span className="dock-label">Customize</span>
@@ -1333,14 +1401,14 @@ function HostStudio() {
           <PhoneOff size={20} /> <span className="dock-label">End</span>
         </button>
       </div>
-      {ending && status && !status.isError && /^Stream ended/.test(status.text) && (
-        <div className="studio-ended" role="status" data-testid="stream-ended">
-          <div className="studio-ended-card">
-            <h2>Stream ended</h2>
-            <p>Your broadcast has stopped on every destination. Taking you back to your dashboard.</p>
-            <a className="ui-btn ui-btn--primary" href="/dashboard">Back to dashboard</a>
-          </div>
-        </div>
+      {streamEnded && (
+        <EndScreen
+          recording={lastRecording}
+          destinations={destinations.flatMap((d) => {
+            const c = connectionById.get(d.platformConnectionId);
+            return d.watchUrl && c ? [{ id: d.id, platform: c.platform, label: c.label, watchUrl: d.watchUrl }] : [];
+          })}
+        />
       )}
       <StudioTour open={tourOpen} platforms={goLiveNames(destinations, connectionById).replace(/^Your platforms$/, 'your platforms')} onClose={closeTour} />
     </div>

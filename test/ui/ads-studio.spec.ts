@@ -266,12 +266,15 @@ test.describe('ads on the canvas (a plan without the Powered-by mark)', () => {
     await page.getByRole('button', { name: 'Customize' }).click(); // on a phone the panels open from the bar
     const tabs = page.getByRole('tablist', { name: 'Studio panels' });
     await page.getByRole('tab', { name: /^People/ }).focus();
-    await page.keyboard.press('End'); // last tab = Ads
-    await expect(tabs.getByRole('tab', { name: 'Ads' })).toHaveAttribute('aria-selected', 'true');
-    await expect(tabs.getByRole('tab', { name: 'Ads' })).toBeFocused();
+    await page.keyboard.press('End'); // last tab = Notes (Ads is followed by Widgets and Notes)
+    await expect(tabs.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.getByRole('tab', { name: 'Notes' })).toBeFocused();
     await page.keyboard.press('Home');
     await expect(tabs.getByRole('tab', { name: /^People/ })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('ArrowLeft'); // wraps to the last
+    await expect(tabs.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowLeft'); // Widgets
+    await page.keyboard.press('ArrowLeft'); // Ads
     await expect(tabs.getByRole('tab', { name: 'Ads' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('ads-panel')).toBeVisible();
 

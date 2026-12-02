@@ -9,6 +9,7 @@ import {
 import type { LowerThirdPreset, LowerThirdSettings } from './lowerThird';
 import { HEADLINE_MAX_LENGTH, drawHeadlineBar, drawNameBar } from './newsDebate';
 import { drawPoweredBy, poweredByBox } from './poweredBy';
+import { DEFAULT_QR, drawQr, qrMatrix, qrRect, type QrSettings } from './qrOverlay';
 import { ClockOverlay, DEFAULT_CLOCK, LEGACY_CLOCK_LOOK, clockFromKit, clockNow, normalizeClock, type Box, type ClockSettings } from './clock';
 import { loadAnimatedLogo, type AnimatedFailReason, type AnimatedLogo } from './animatedLogo';
 import { kitAdSequence, kitSetFor } from './brandKitSet';
@@ -35,7 +36,7 @@ import {
 } from './cameraDevices';
 import { recordingFileName, recordingSupported, startRecording as beginRecording, type StartedRecording } from './recorder';
 import { SNAPSHOT_DEBOUNCE_MS, HostChangeTracker, applySupportCommand, isStaleCommand, buildSupportState, trackedValues, type HostControls, type RelayedSupportCommand } from './supportControl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { getMyLimits } from '../api/plans';
 import { assetFileUrl, listBrandKits } from '../api/assets';
@@ -275,6 +276,10 @@ interface PersistedStudioState {
   headline: string;
   logoDataUrl: string | null;
   wentLive: boolean;
+  /** When the host pressed Go live (ms since epoch), for the live timer on the stage; survives a reload while live. */
+  liveSince: number | null;
+  /** The QR code widget's text, corner and size (whether it is showing is never kept: it starts hidden). */
+  qr: QrSettings;
   /** The brand kit applied to this stream: undefined = never chosen (the destination's or default kit is applied once), null = chosen manual. */
   brandKitId: string | null;
   /** True from the moment a kit is chosen for the stream until its first full apply (logo, wallpaper AND ads) has finished: a studio that opens with this set applies the kit completely, not just the reload top-up. */
@@ -517,6 +522,20 @@ export function useHostStudio(streamId: string | undefined) {
   /** Set while a local recording runs: when it began (ms), so the page can show the clock. */
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const recorderRef = useRef<StartedRecording | null>(null);
+  /** The recording that just finished (for the end screen's "Download recording"); the blob exists only when it was kept in memory. */
+  const [lastRecording, setLastRecording] = useState<{ fileName: string; savedToDisk: boolean; blob: Blob | null } | null>(null);
+  /** When the host pressed Go live (ms), for the live timer badge. */
+  const [liveSince, setLiveSince] = useState<number | null>(null);
+  /** True once the stream has been ended from this studio: the page shows the persistent end screen instead of redirecting. */
+  const [streamEnded, setStreamEnded] = useState(false);
+  /** The last guest invite created here (for the share buttons). */
+  const [lastInvite, setLastInvite] = useState<{ url: string; passwordProtected: boolean } | null>(null);
+  /** Guests at once allowed by the plan (display only). */
+  const [maxGuests, setMaxGuests] = useState<number | null>(null);
+  /** QR code on the picture: the settings are kept per stream, "shown" never is (it is on demand). */
+  const [qr, setQrState] = useState<QrSettings>(DEFAULT_QR);
+  const [qrShown, setQrShown] = useState(false);
+  const qrDrawRef = useRef<{ shown: boolean; matrix: boolean[][] | null; corner: QrSettings['corner']; size: QrSettings['size'] }>({ shown: false, matrix: null, corner: 'bl', size: 'm' });
   const clampResolution = useCallback(
     (r: StreamResolution) => (RESOLUTION_ORDER.indexOf(r) > RESOLUTION_ORDER.indexOf(maxResolution) ? maxResolution : r),
     [maxResolution],
@@ -1350,6 +1369,12 @@ export function useHostStudio(streamId: string | undefined) {
       }
       // Ads sit above everything but the Free plan's mark (so no ad ever hides it).
       adLayer?.paint(realCtx, now);
+      // The QR code is an overlay on top of the scene and the ads, below the Free plan's mark; it steps clear of the mark and the ticker.
+      const qrNow = qrDrawRef.current;
+      if (qrNow.shown && qrNow.matrix) {
+        const reserve = brandingRef.current.newsText ? newsBarHeight(brandingRef.current.newsFontSize) : 0;
+        drawQr(realCtx, qrNow.matrix, qrRect(w, h, qrNow.corner, qrNow.size, reserve, showMarkRef.current ? poweredByBox(w, h, reserve) : null));
+      }
       if (showMarkRef.current) {
         if (!brandImgRef.current) {
           const mark = new Image();
@@ -1641,6 +1666,8 @@ export function useHostStudio(streamId: string | undefined) {
           setThemeIdState(saved.themeId);
         }
         if (saved.resolution && saved.resolution in RESOLUTIONS) setResolutionState(saved.resolution);
+        if (saved.qr && typeof saved.qr.text === 'string') setQrState({ ...DEFAULT_QR, ...saved.qr });
+        if (typeof saved.liveSince === 'number') setLiveSince(saved.liveSince);
         if (saved.picturePriority === 'maintain-resolution') {
           picturePriorityRef.current = 'maintain-resolution';
           setPicturePriorityState('maintain-resolution');
@@ -1799,6 +1826,7 @@ export function useHostStudio(streamId: string | undefined) {
       .then((l) => {
         setMaxResolution(l.maxResolution);
         setCanRecord(!!l.canRecord);
+        setMaxGuests(typeof l.maxGuests === 'number' ? l.maxGuests : null);
         canChromaKeyRef.current = !!l.canChromaKey;
         setCanChromaKey(!!l.canChromaKey);
         canLowerThirdRef.current = !!l.canLowerThird;
@@ -2305,10 +2333,12 @@ export function useHostStudio(streamId: string | undefined) {
     }
   }, [stopScreenShare]);
 
-  const createInviteLink = useCallback(async (password?: string) => {
-    if (!stream?.studioSessionId) return;
+  /** Creates a guest invite, copies it, and remembers it for the share buttons. Resolves with the link (null on failure). */
+  const createInviteLink = useCallback(async (password?: string): Promise<string | null> => {
+    if (!stream?.studioSessionId) return null;
     try {
       const { joinUrl } = await createInvite(stream.studioSessionId, { password });
+      setLastInvite({ url: joinUrl, passwordProtected: !!password });
       const suffix = password ? ' (password required)' : '';
       try {
         await navigator.clipboard.writeText(joinUrl);
@@ -2316,8 +2346,10 @@ export function useHostStudio(streamId: string | undefined) {
       } catch {
         setInviteMessage({ text: `Guest link${suffix}: ${joinUrl}`, isError: false });
       }
+      return joinUrl;
     } catch (err) {
       setInviteMessage({ text: err instanceof ApiError ? err.message : 'Failed to create invite.', isError: true });
+      return null;
     }
   }, [stream]);
 
@@ -3167,7 +3199,8 @@ export function useHostStudio(streamId: string | undefined) {
     recorderRef.current = null;
     setRecordingSince(null);
     try {
-      const { fileName, savedToDisk } = await rec.stop();
+      const { fileName, savedToDisk, blob } = await rec.stop();
+      setLastRecording({ fileName, savedToDisk, blob: blob ?? null });
       setStatus({ text: savedToDisk ? `Recording saved as ${fileName}.` : `Recording downloaded as ${fileName}.`, isError: false });
     } catch (err) {
       setStatus({ text: `Could not finish the recording: ${(err as Error).message}`, isError: true });
@@ -3202,6 +3235,7 @@ export function useHostStudio(streamId: string | undefined) {
         },
       });
       recorderRef.current = rec;
+      setLastRecording(null);
       setRecordingSince(Date.now());
       setStatus({ text: 'Recording to your computer. Press Stop recording when you are done.', isError: false });
     } catch (err) {
@@ -3331,7 +3365,10 @@ export function useHostStudio(streamId: string | undefined) {
       forceKeyFrame();
       forceKeyFrameRef.current = forceKeyFrame;
       if (!tickWorkerRef.current) keyFrameIntervalRef.current = setInterval(forceKeyFrame, 2000);
-      savePersisted(stream.id, { wentLive: true });
+      // The live timer counts from the press of Go live; a quiet re-publish after a reload keeps the original start.
+      const startedAt = opts?.announce === false ? (loadPersisted(stream.id).liveSince ?? Date.now()) : Date.now();
+      savePersisted(stream.id, { wentLive: true, liveSince: startedAt });
+      setLiveSince(startedAt);
       // The ad schedule counts from going live (a quiet re-publish after a reload keeps counting from the page opening).
       if (opts?.announce !== false) adLayerRef.current?.restartClock();
 
@@ -3414,8 +3451,10 @@ export function useHostStudio(streamId: string | undefined) {
       const res = await fetch(`/api/streams/${stream.id}/end`, { method: 'POST', credentials: 'include' });
       if (!res.ok) throw new Error(`Failed to end stream (${res.status})`);
       ended = true;
-      savePersisted(stream.id, { wentLive: false });
-      setStatus({ text: 'Stream ended. Returning to your dashboard…', isError: false });
+      savePersisted(stream.id, { wentLive: false, liveSince: null });
+      setLiveSince(null);
+      setStreamEnded(true);
+      setStatus({ text: 'Stream ended.', isError: false });
     } catch (err) {
       setStatus({ text: (err as Error).message, isError: true });
       setEnding(false);
@@ -3429,11 +3468,7 @@ export function useHostStudio(streamId: string | undefined) {
     for (const p of participantsRef.current.values()) p.pc?.close();
     socketRef.current?.disconnect();
 
-    if (ended) {
-      setTimeout(() => {
-        window.location.href = '/dashboard';
-      }, 1500);
-    }
+    // No automatic redirect: the page shows a persistent end screen (Return to Home, watch links, recording download).
     return ended;
   }, [stream, stopRecording]);
 
@@ -3633,6 +3668,25 @@ export function useHostStudio(streamId: string | undefined) {
     },
   };
 
+  // ---- QR code widget -------------------------------------------------------
+  // Default target: the first destination's watch link once one is known, else a YouTube/Facebook permanent live link.
+  const defaultQrUrl =
+    destinations.find((d) => d.watchUrl)?.watchUrl ??
+    destinations.map((d) => connectionById.get(d.platformConnectionId)?.liveLinkUrl).find((u): u is string => !!u) ??
+    '';
+  const qrText = qr.text.trim() || defaultQrUrl;
+  const qrMatrixMemo = useMemo(() => qrMatrix(qrText), [qrText]);
+  // The draw loop reads this ref every frame (it never re-subscribes to React state).
+  qrDrawRef.current = { shown: qrShown, matrix: qrMatrixMemo, corner: qr.corner, size: qr.size };
+  const setQr = (patch: Partial<QrSettings>) => {
+    setQrState((cur) => {
+      const next = { ...cur, ...patch };
+      if (streamIdRef.current) savePersisted(streamIdRef.current, { qr: next });
+      return next;
+    });
+  };
+  const setQrShownAndRef = (on: boolean) => setQrShown(on);
+
   return {
     canvasRef,
     loading,
@@ -3641,6 +3695,14 @@ export function useHostStudio(streamId: string | undefined) {
     stream,
     status,
     inviteMessage,
+    lastInvite,
+    maxGuests,
+    liveSince,
+    streamEnded,
+    lastRecording,
+    qr,
+    qrShown,
+    defaultQrUrl,
     participants: participantsView,
     layoutMode,
     orientation: (stream?.orientation ?? 'landscape') as StreamOrientation,
@@ -3702,6 +3764,8 @@ export function useHostStudio(streamId: string | undefined) {
       flipCamera,
       refreshDevices,
       createInviteLink,
+      setQr,
+      setQrShown: setQrShownAndRef,
       toggleLayout,
       setLayout,
       setResolution,

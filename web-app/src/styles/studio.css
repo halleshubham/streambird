@@ -868,3 +868,182 @@
 .studio-shell .studio-status-toast .dest-failures-head { align-items: center; }
 .studio-shell .studio-status-toast .dest-failures-title { margin: 0; flex: 1; }
 .studio-shell .studio-status-toast .dest-failure-who { gap: 6px; }
+
+/* ---- Stage badges (live timer, viewers, quality) over the picture: chrome only ---- */
+.studio-shell .studio-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.studio-shell .studio-stage-badges {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+  max-width: calc(100% - 16px);
+}
+.studio-shell .stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(14, 12, 22, 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.studio-shell .stage-badge--live {
+  background: rgba(217, 58, 63, 0.92);
+}
+.studio-shell .stage-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+}
+.studio-shell .stage-badge-viewers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.45);
+}
+.studio-shell .stage-badge--quality {
+  font-weight: 600;
+  opacity: 0.9;
+}
+.studio-shell .stage-badge--limited {
+  background: #92400e;
+  color: #fde68a;
+}
+.studio-shell .studio-help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- People: copy invite link; invite share row; notes; QR; end screen ---- */
+.studio-shell .studio-people-invite {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.studio-shell .studio-invite-share {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.studio-shell .studio-invite-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio-shell .studio-invite-share-row a.icon-btn {
+  text-decoration: none;
+}
+.studio-shell .studio-invite-url {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.studio-shell .studio-notes textarea {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  margin: 6px 0;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font: 14px/1.5 var(--sans);
+}
+.studio-shell .studio-notes-meta {
+  font-variant-numeric: tabular-nums;
+}
+.studio-ended-links {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.studio-ended-links li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.studio-ended-links a {
+  color: #c4b5fd;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studio-ended-card .studio-ended-download {
+  margin: 0 0 12px;
+}
+.studio-ended-card .studio-ended-saved {
+  font-size: 13px;
+}
+
+/* Hint row with a character counter on the right (Headline), same look as the Field counter in the app pages */
+.studio-shell .studio-hint-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.studio-shell .studio-counter {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* Seven tabs (People, Look, Banners, Scenes, Ads, Widgets, Notes) must all be visible in the 440px drawer: text only, tight padding,
+   and a second row rather than a hidden, scrolled-away tab when a narrow screen cannot fit them. */
+.studio-shell .studio-tabs {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.studio-shell .studio-tab,
+.studio-shell .studio-tab:hover:not(:disabled) {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 5px;
+  font-size: 13px;
+  gap: 4px;
+}
+.studio-shell .studio-tabs {
+  padding: 0 6px;
+}
+.studio-shell .studio-tab > svg:first-child {
+  display: none;
+}
+.studio-shell .studio-people-invite .icon-btn {
+  justify-self: start;
+}
+
+/* Share links look exactly like the Copy button beside them (anchors otherwise get the accent fill). */
+.studio-shell .studio-invite-share-row a.icon-btn,
+.studio-shell .studio-invite-share-row a.icon-btn:hover {
+  background: var(--soft);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.studio-shell .studio-invite-share-row a.icon-btn:hover {
+  background: color-mix(in srgb, var(--soft) 70%, var(--brand));
+}

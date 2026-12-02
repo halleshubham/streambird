@@ -17,6 +17,9 @@ export interface SendSample {
 
 export interface SendQuality {
   state: 'ok' | 'limited';
+  /** The picture size actually being sent (for the badge on the stage). */
+  width: number;
+  height: number;
   /** "Sending 1280x720 - 30 fps - 3.1 Mbps" */
   summary: string;
   /** Plain-language advice, only when limited. */
@@ -38,18 +41,18 @@ export function classifySendQuality(
 ): SendQuality {
   const summary = `Sending ${sample.width}x${sample.height} - ${Math.round(sample.fps)} fps - ${formatBitrate(sample.bitrateBps)}`;
   if (sample.limitationReason === 'bandwidth') {
-    return { state: 'limited', summary, message: 'Your connection is limiting quality. Try 720p or a wired network.' };
+    return { state: 'limited', width: sample.width, height: sample.height, summary, message: 'Your connection is limiting quality. Try 720p or a wired network.' };
   }
   if (sample.limitationReason === 'cpu') {
-    return { state: 'limited', summary, message: 'Your computer is struggling. Try a lower quality or close other tabs.' };
+    return { state: 'limited', width: sample.width, height: sample.height, summary, message: 'Your computer is struggling. Try a lower quality or close other tabs.' };
   }
   // Compare the short side so a vertical (9:16) stream is judged the same way as a landscape one.
   const sentShort = Math.min(sample.width, sample.height);
   const wantShort = Math.min(expected.width, expected.height);
   if (!opts.warmingUp && sentShort > 0 && wantShort > 0 && sentShort < wantShort * SCALED_DOWN_RATIO) {
-    return { state: 'limited', summary, message: `The picture is being sent smaller than the ${wantShort}p you chose. Try a lower quality or a wired network.` };
+    return { state: 'limited', width: sample.width, height: sample.height, summary, message: `The picture is being sent smaller than the ${wantShort}p you chose. Try a lower quality or a wired network.` };
   }
-  return { state: 'ok', summary, message: null };
+  return { state: 'ok', width: sample.width, height: sample.height, summary, message: null };
 }
 
 type StatsLike = { forEach: (cb: (r: Record<string, unknown>) => void) => void };

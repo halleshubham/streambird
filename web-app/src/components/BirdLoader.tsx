@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { tipAt } from '../lib/tips';
 
 const EXIT_DURATION_MS = 600;
 
@@ -13,7 +14,14 @@ type Phase = 'flying' | 'exiting' | 'done';
  * actually play rather than the whole subtree vanishing the instant the
  * parent's condition changes.
  */
-export function BirdLoader({ loading, label, compact = false }: { loading: boolean; label?: string; compact?: boolean }) {
+export function BirdLoader({ loading, label, compact = false, tips }: { loading: boolean; label?: string; compact?: boolean; tips?: string[] }) {
+  // Optional rotating one-line tips under the label (the studio's "Entering the studio" wait).
+  const [tipIndex, setTipIndex] = useState(0);
+  useEffect(() => {
+    if (!loading || !tips || tips.length < 2) return;
+    const t = setInterval(() => setTipIndex((i) => i + 1), 3500);
+    return () => clearInterval(t);
+  }, [loading, tips]);
   // 'flying' vs 'exiting' is derived straight from the `loading` prop
   // during render -- no state needed for that. `exited` is the one thing
   // that's genuinely stateful (it depends on history: has the exit timer
@@ -41,6 +49,11 @@ export function BirdLoader({ loading, label, compact = false }: { loading: boole
     <div className={`bird-loader${compact ? ' bird-loader--compact' : ''}`}>
       <img src="/logo-256.png" alt="" className={`bird-loader-bird bird-loader-bird--${phase}`} />
       {label && phase === 'flying' && <p className="bird-loader-label">{label}</p>}
+      {tips && tips.length > 0 && phase === 'flying' && (
+        <p className="bird-loader-tip" data-testid="loader-tip">
+          {tipAt(tips, tipIndex)}
+        </p>
+      )}
     </div>
   );
 }

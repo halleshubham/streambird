@@ -45,7 +45,7 @@ export function buildPaymentReceiptEmail(data: PaymentReceiptEmailData): { subje
         row('Payment reference', `<span style="font-family:Consolas,'Liberation Mono',monospace;font-size:12px">${escapeHtml(data.paymentId)}</span>`, true) +
         `</table>` +
         `<p style="margin:14px 0 0;font-size:13px;color:#8a87a0">Keep this email as your receipt. Need a GST invoice? Reply to this email or write to <a href="mailto:support@shackyapps.in" style="color:${BRAND.violet};font-weight:700">support@shackyapps.in</a>.</p>`,
-      cta: { label: 'Go to your dashboard', url: `${base}/dashboard` },
+      cta: { label: 'Go to Home', url: `${base}/dashboard` },
       supportEmail: 'support@shackyapps.in',
     }),
   };

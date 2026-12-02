@@ -1070,7 +1070,7 @@ function KitEditor({ kit, assets, connections, adsAllowed, onClose, onChanged, o
           <Card as="fieldset" className="ha-fieldset ha-stack" style={{ gap: 4 }}>
             <legend className="ha-legend">Channels and pages using this kit</legend>
             {connections.length === 0 ? (
-              <p className="ha-hint">Connect a platform first (Connections).</p>
+              <p className="ha-hint">Connect a platform first (Destinations).</p>
             ) : (
               connections.map((c) => (
                 <label key={c.id} className="ha-check">

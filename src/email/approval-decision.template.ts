@@ -26,7 +26,7 @@ export function buildApprovalDecisionEmail(data: ApprovalDecisionData): { subjec
         '',
         `Log in with this email address and go live: ${data.loginUrl}`,
         '',
-        'A good first step is to connect YouTube, Facebook or Twitch under Connections, then press Go live. Invite guests with a link, no downloads needed.',
+        'A good first step is to connect YouTube, Facebook or Twitch under Destinations, then press Go live. Invite guests with a link, no downloads needed.',
         '',
         `Questions? Reply to this email or write to ${SUPPORT_EMAIL}.`,
       ].join('\n'),
@@ -41,7 +41,7 @@ export function buildApprovalDecisionEmail(data: ApprovalDecisionData): { subjec
           `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${BRAND.soft};border:1px solid ${BRAND.softBorder};border-radius:12px"><tr><td style="padding:12px 16px">` +
           `<div style="font-size:12px;font-weight:800;letter-spacing:0.08em;color:${BRAND.violet};margin-bottom:4px">YOUR FIRST SHOW IN 3 STEPS</div>` +
           `<table role="presentation" cellpadding="0" cellspacing="0" width="100%">` +
-          li('&#128279;', '<b>Connect</b> YouTube, Facebook or Twitch under Connections') +
+          li('&#128279;', '<b>Connect</b> YouTube, Facebook or Twitch under Destinations') +
           li('&#127909;', 'Press <b>Go live</b> and start your camera') +
           li('&#128101;', '<b>Invite guests</b> with a link, no downloads needed') +
           `</table></td></tr></table>`,

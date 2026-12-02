@@ -215,7 +215,7 @@ async function openDebate(page: Page, id: string, headline: string | null) {
   await page.selectOption('#themeSelect', 'news-red');
   await page.selectOption('#layoutSelect', 'news-debate');
   if (headline !== null) {
-    await studioTab(page, 'Titles');
+    await studioTab(page, 'Banners');
     await page.fill('#headlineInput', headline);
   }
 }
@@ -289,7 +289,7 @@ test.describe('news-debate on the canvas', () => {
     await page.reload();
     await expect(page.locator('#layoutSelect')).toHaveValue('news-debate');
     await expect(page.locator('#themeSelect')).toHaveValue('news-red');
-    await studioTab(page, 'Titles');
+    await studioTab(page, 'Banners');
     await expect(page.locator('#headlineInput')).toHaveValue('Is homework still worth it?');
     const { width, height } = await canvasSize(page);
     const bar = computeLayout('news-debate', width, height, 1, { headline: true }).headline!;
@@ -298,7 +298,7 @@ test.describe('news-debate on the canvas', () => {
     // Another stream starts empty.
     const other = await newDebateStream(api);
     await page.goto(`/streams/${other.id}/studio`);
-    await studioTab(page, 'Titles');
+    await studioTab(page, 'Banners');
     await expect(page.locator('#headlineInput')).toHaveValue('');
   });
 

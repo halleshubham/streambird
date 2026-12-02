@@ -13,7 +13,7 @@ type Size = 'sm' | 'md' | 'lg';
  */
 export function AuthCta({
   children,
-  authedLabel = 'Dashboard',
+  authedLabel = 'Home',
   variant,
   authedVariant,
   size = 'md',

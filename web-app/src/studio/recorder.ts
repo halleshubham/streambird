@@ -46,7 +46,7 @@ type SavePicker = (opts: { suggestedName: string; types: { description: string; 
 
 export interface StartedRecording {
   /** Stops, finishes the file (or starts the download) and resolves with its name. */
-  stop(): Promise<{ fileName: string; savedToDisk: boolean }>;
+  stop(): Promise<{ fileName: string; savedToDisk: boolean; blob?: Blob }>;
 }
 
 export interface StartOptions {
@@ -115,7 +115,8 @@ export async function startRecording(opts: StartOptions): Promise<StartedRecordi
         await writable.close().catch(() => {});
         return { fileName, savedToDisk: true };
       }
-      const url = URL.createObjectURL(new Blob(memory, { type: type.mime }));
+      const blob = new Blob(memory, { type: type.mime });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = fileName;
@@ -123,7 +124,7 @@ export async function startRecording(opts: StartOptions): Promise<StartedRecordi
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      return { fileName, savedToDisk: false };
+      return { fileName, savedToDisk: false, blob }; // the blob stays for the end screen's "Download recording"
     },
   };
 }
