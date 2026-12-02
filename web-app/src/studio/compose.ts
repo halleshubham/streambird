@@ -14,7 +14,7 @@ export interface Rect {
   h: number;
 }
 
-export type LayoutGroup = 'Classic' | 'Podcast' | 'Podcast + slides' | 'Anchor + slides' | 'Panel + slides' | 'Panel: 4 to 8' | 'Panel + slides: 4 to 8';
+export type LayoutGroup = 'Classic' | 'News' | 'Podcast' | 'Podcast + slides' | 'Anchor + slides' | 'Panel + slides' | 'Panel: 4 to 8' | 'Panel + slides: 4 to 8';
 
 export interface LayoutDef {
   id: string;
@@ -59,6 +59,9 @@ export const LAYOUTS = [
   { id: 'panel-slide-side', name: 'Panel + slides: slide left, guests right', group: 'Panel + slides: 4 to 8', maxPeople: 8, minPeople: 4, hasSlide: true, description: 'A large slide on the left, up to eight people in two columns on the right.' },
   { id: 'panel-slide-strip', name: 'Panel + slides: slide on top, guests below', group: 'Panel + slides: 4 to 8', maxPeople: 8, minPeople: 4, hasSlide: true, description: 'The slide across the top, up to eight people in one or two rows below.' },
   { id: 'panel-slide-centre', name: 'Panel + slides: slide in the middle', group: 'Panel + slides: 4 to 8', maxPeople: 8, minPeople: 4, hasSlide: true, description: 'The slide in the centre with the panel split into a column on each side.' },
+
+  // TV news debate: headline bar on top, up to four guests in a 2x2 block (name bar under each tile), the anchor (host) tall on the right.
+  { id: 'news-debate', name: 'TV news debate: headline, guests and anchor', group: 'News', maxPeople: 5, hasSlide: false, description: 'A headline bar across the top, the guests (up to four) in a block on the left with a name bar under each, and the anchor tall on the right. Set the headline in Titles.' },
 ] as const satisfies readonly LayoutDef[];
 
 export type LayoutId = (typeof LAYOUTS)[number]['id'];
@@ -77,6 +80,18 @@ export function isFramedLayout(id: LayoutId): boolean {
 export interface LayoutGeometry {
   slide: Rect | null;
   people: Rect[];
+  /** TV news debate only: the headline bar across the top (absent when the headline is empty). */
+  headline?: Rect;
+  /** TV news debate only: the name bar directly under each tile, parallel to `people`. */
+  nameBars?: Rect[];
+}
+
+/** Extra inputs of the layouts that draw more than tiles (only 'news-debate' reads them today). */
+export interface LayoutOptions {
+  /** Whether the headline bar is shown (default true). With no headline the bar is dropped and the tiles use its space. */
+  headline?: boolean;
+  /** Where the logo is drawn: the headline bar stops short of it, and the tiles start below it. */
+  logo?: Rect | null;
 }
 
 const r = (x: number, y: number, w: number, h: number): Rect => ({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
@@ -98,8 +113,9 @@ export function gutterFor(w: number, h: number): number {
  * geometry. `count` is how many people are on stage: only the 4-to-8 panel layouts use it (they re-arrange for it,
  * 1 to 8, default 8); every other layout has a fixed number of tiles.
  */
-export function computeLayout(id: LayoutId, w: number, h: number, count?: number): LayoutGeometry {
+export function computeLayout(id: LayoutId, w: number, h: number, count?: number, opts?: LayoutOptions): LayoutGeometry {
   const def = LAYOUT_BY_ID[id];
+  if (id === 'news-debate') return computeNewsDebate(w, h, Math.round(count ?? def.maxPeople), opts);
   if (def?.minPeople !== undefined) {
     const n = Math.max(1, Math.min(def.maxPeople, Math.round(count ?? def.maxPeople)));
     return h > w ? computePortraitPanel(id, w, h, n) : computeLandscapePanel(id, w, h, n);
@@ -200,6 +216,73 @@ export function computeLayout(id: LayoutId, w: number, h: number, count?: number
   }
 }
 
+
+// ---- TV news debate ---------------------------------------------------------
+
+/** Name bar height under each tile of the TV news debate layout (shared with the drawing code). */
+export function newsDebateNameBarHeight(w: number, h: number): number {
+  return Math.round(h > w ? h * 0.045 : h * 0.075);
+}
+
+/**
+ * The TV news debate layout. `count` is how many people are on stage: the first tile is the anchor (the host, drawn tall on the
+ * right in landscape, large under the headline in portrait), the others are guests, at most four, arranged 1 / 2 / 2+1 (the last
+ * one centred) / 2x2. Every tile has a name bar directly under it (the tile rect excludes it). Landscape and portrait differ only
+ * in where the anchor goes.
+ */
+function computeNewsDebate(w: number, h: number, count: number, opts?: LayoutOptions): LayoutGeometry {
+  const maxPeople = LAYOUT_BY_ID['news-debate'].maxPeople;
+  const n = Math.max(1, Math.min(maxPeople, count));
+  const guests = n - 1;
+  const portrait = h > w;
+  const m = gutterFor(w, h);
+  const gap = Math.max(4, Math.round(m * 0.6));
+  const nb = newsDebateNameBarHeight(w, h);
+  const logo = opts?.logo ?? null;
+  let top = m;
+  let headline: Rect | undefined;
+  if (opts?.headline !== false) {
+    const barH = Math.round(portrait ? h * 0.105 : h * 0.16);
+    let x0 = m;
+    let x1 = w - m;
+    // The bar stops short of the logo (whichever top corner it is in), unless that would leave it too short to read.
+    if (logo) {
+      if (logo.x + logo.w / 2 > w / 2) x1 = Math.min(x1, logo.x - gap);
+      else x0 = Math.max(x0, logo.x + logo.w + gap);
+      if (x1 - x0 < w * 0.4) {
+        x0 = m;
+        x1 = w - m;
+      }
+    }
+    headline = r(x0, m, x1 - x0, barH);
+    top = Math.max(m + barH, logo ? logo.y + logo.h : 0) + gap;
+  }
+  const area = r(m, top, w - 2 * m, h - m - top);
+  const rowsFor = (k: number): number[] => (k <= 2 ? [k] : [2, k - 2]);
+  const units: Rect[] = [];
+  if (portrait) {
+    if (guests === 0) units.push(area);
+    else {
+      const anchorH = Math.round(area.h * 0.38);
+      units.push(r(area.x, area.y, area.w, anchorH));
+      units.push(...tileRows(r(area.x, area.y + anchorH + gap, area.w, area.h - anchorH - gap), rowsFor(guests), gap, null));
+    }
+  } else {
+    const anchorW = Math.round((area.w - gap) * 0.33);
+    if (guests === 0) units.push(r(area.x + (area.w - anchorW) / 2, area.y, anchorW, area.h));
+    else {
+      const guestW = area.w - gap - anchorW;
+      units.push(r(area.x + guestW + gap, area.y, anchorW, area.h));
+      units.push(...tileRows(r(area.x, area.y, guestW, area.h), rowsFor(guests), gap, null));
+    }
+  }
+  return {
+    slide: null,
+    people: units.map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h - nb })),
+    nameBars: units.map((u) => ({ x: u.x, y: u.y + u.h - nb, w: u.w, h: nb })),
+    ...(headline ? { headline } : {}),
+  };
+}
 
 // ---- The 4-to-8 panel layouts --------------------------------------------
 
@@ -471,7 +554,7 @@ export function orderPeople<T extends { id: string }>(layout: LayoutId, entries:
 
 // ---- Canvas styles ---------------------------------------------------------
 
-export type PatternKind = 'none' | 'lines-h' | 'lines-v' | 'grid' | 'dots' | 'diagonal' | 'ruled' | 'pinstripe';
+export type PatternKind = 'none' | 'lines-h' | 'lines-v' | 'grid' | 'dots' | 'diagonal' | 'ruled' | 'pinstripe' | 'diamonds';
 export type ThemeGroup = 'Classic' | 'News' | 'Healthcare' | 'Technology' | 'Education' | 'Legal';
 
 export interface CanvasTheme {
@@ -545,6 +628,23 @@ export const THEMES: CanvasTheme[] = [
     tickerBg: 'rgba(232,223,200,0.94)',
     tickerFg: '#1c1c1e',
     cardBg: '#141416',
+  },
+  {
+    // Deep red with a quilted diamond lattice and bright red accent bars: the colours of the 'news-debate' layout (usable with any layout).
+    id: 'news-red',
+    name: 'News red',
+    group: 'News',
+    bg: ['#3d0610', '#7c0f1e'],
+    pattern: 'diamonds',
+    patternColor: 'rgba(255,255,255,0.075)',
+    accent: '#d8182b',
+    accent2: '#ff6b6b',
+    fg: '#fff5f5',
+    border: 'rgba(255,255,255,0.22)',
+    radius: 0.6,
+    tickerBg: 'rgba(24,3,7,0.94)',
+    tickerFg: '#ffffff',
+    cardBg: '#1a0508',
   },
   {
     id: 'clinic',

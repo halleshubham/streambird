@@ -17,6 +17,7 @@ describe('parseSupportCommand: the whitelist', () => {
 
   it.each([
     ['layout.set', { mode: 'podcast-split' }],
+    ['layout.set', { mode: 'news-debate' }],
     ['ads.manual', { placement: 'lower_third', manual: 'shown' }],
     ['ads.manual', { placement: 'full_screen', manual: null }],
     ['ads.enabled', { placement: 'l_shape', enabled: false }],

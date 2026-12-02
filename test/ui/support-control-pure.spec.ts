@@ -167,6 +167,13 @@ test.describe('conflict rule: the host wins', () => {
 });
 
 test.describe('applySupportCommand routes to the host setters', () => {
+  test('layout.set accepts the TV news debate layout and still refuses an unknown id', async () => {
+    const h = fakeHost();
+    expect(await applySupportCommand({ type: 'layout.set', payload: { mode: 'news-debate' } }, h.env)).toEqual({ ok: true });
+    expect(h.calls).toEqual([['setLayout', 'news-debate']]);
+    expect((await applySupportCommand({ type: 'layout.set', payload: { mode: 'news-debat' } }, fakeHost().env)).ok).toBe(false);
+  });
+
   test('layout, ads, shrink, kit, logo, wallpaper dim', async () => {
     const h = fakeHost();
     const run = (type: any, payload: any) => applySupportCommand({ type, payload }, h.env);

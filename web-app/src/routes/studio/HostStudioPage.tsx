@@ -51,6 +51,7 @@ import { LowerThirdPanel } from '../../components/LowerThirdPanel';
 import { AdsPanel } from '../../components/AdsPanel';
 import { StudioTour, markStudioTourSeen, studioTourSeen } from '../../components/StudioTour';
 import type { StreamResolution, LayoutMode } from '../../studio/useHostStudio';
+import { HEADLINE_MAX_LENGTH } from '../../studio/newsDebate';
 import { BRANDING_RANGES, LAYOUTS, LAYOUT_BY_ID, THEMES, WALLPAPER_RANGES, aspectLabel, canvasSizeFor, describeWallpaperFit, getTheme } from '../../studio/compose';
 import { PlatformBadge, PLATFORM_LABELS } from '../../components/PlatformBadge';
 import type { Platform, PlatformConnection, StreamStatusDestination } from '../../types/api';
@@ -185,6 +186,7 @@ function HostStudio() {
     lowerThird,
     lowerThirdLive,
     lowerThirdPresets,
+    headline,
     cutoutState,
     cutoutError,
     recordingSince,
@@ -1120,6 +1122,24 @@ function HostStudio() {
 
           </div>
           <div role="tabpanel" id="studio-panel-titles" aria-labelledby="studio-tab-titles" hidden={sideTab !== 'titles'}>
+                  <div className="panel studio-headline" data-testid="studio-headline">
+                    <label className="studio-section-label" htmlFor="headlineInput">
+                      <TextCursorInput size={14} /> Headline (TV news debate layout)
+                    </label>
+                    <input
+                      id="headlineInput"
+                      type="text"
+                      maxLength={HEADLINE_MAX_LENGTH}
+                      placeholder="Should the new law be repealed?"
+                      value={headline}
+                      onChange={(e) => actions.setHeadline(e.target.value)}
+                    />
+                    <p className="field-hint">
+                      {layoutMode === 'news-debate'
+                        ? 'Shown in the bar across the top. Leave it empty to hide the bar and give the tiles its space.'
+                        : 'Shown in the bar across the top of the TV news debate layout (choose it in the Layout menu). Empty hides the bar.'}
+                    </p>
+                  </div>
                   <LowerThirdPanel allowed={canLowerThird} settings={lowerThird} live={lowerThirdLive} presets={lowerThirdPresets} actions={actions} />
 
           </div>
