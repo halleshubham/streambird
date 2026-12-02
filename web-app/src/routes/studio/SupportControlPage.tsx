@@ -23,7 +23,7 @@ export function SupportControlPage({ streamId, mode }: { streamId: string | unde
       <div className="support-control" data-testid="support-control-view-only">
         <h1 className="support-control-title">View-only support session</h1>
         <p>The live studio cannot be controlled in a view-only support session. Start an "Act as" session to change a live stream's look.</p>
-        <Link to="/dashboard" className="chip-link chip-link--sm">Back to the dashboard</Link>
+        <Link to="/dashboard" className="chip-link chip-link--sm">Back to Home</Link>
       </div>
     );
   }
@@ -73,7 +73,7 @@ function ControlStudio({ streamId }: { streamId: string | undefined }) {
         <p className={phase === 'error' ? 'error' : undefined}>
           {phase === 'not-live' ? 'Remote control is only available while the stream is live. Starting and stopping streams is not allowed while acting as a customer.' : (error ?? 'Could not open the control page.')}
         </p>
-        <Link to="/dashboard" className="chip-link chip-link--sm">Back to the dashboard</Link>
+        <Link to="/dashboard" className="chip-link chip-link--sm">Back to Home</Link>
       </div>
     );
   }

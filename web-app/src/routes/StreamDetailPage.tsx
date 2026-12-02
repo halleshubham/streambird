@@ -83,7 +83,7 @@ export function StreamDetailPage() {
           title="We couldn't load this stream"
           action={
             <Link to="/dashboard" className={buttonClass('secondary')}>
-              Back to dashboard
+              Back to Home
             </Link>
           }
         >
@@ -154,7 +154,7 @@ export function StreamDetailPage() {
   return (
     <div className="ha-page stream-detail-page">
       <PageHeader
-        back={<Link to="/dashboard">&larr; Dashboard</Link>}
+        back={<Link to="/dashboard">&larr; Home</Link>}
         title={
           <span className="ha-title-row">
             {stream.title}{' '}

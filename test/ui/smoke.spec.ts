@@ -20,8 +20,8 @@ async function signIn(context: BrowserContext, opts: { superadmin?: boolean } = 
   await api.post(`${CONTROL}/approve?email=${email}${opts.superadmin ? '&superadmin=1' : ''}`);
   return { email, api };
 }
-/** Opens one of the panels beside the studio picture (People, Look, Titles or Scenes). */
-const studioTab = (page: Page, name: 'People' | 'Look' | 'Titles' | 'Scenes') => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+/** Opens one of the panels beside the studio picture (People, Look, Banners, Scenes, Widgets or Notes). */
+const studioTab = (page: Page, name: 'People' | 'Look' | 'Banners' | 'Scenes' | 'Widgets' | 'Notes') => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 const apiHeaders = { Origin: APP, 'Content-Type': 'application/json' };
 
 // The server's COOKIE_CONSENT_BANNER decides the mode (default off); these tests answer /api/config/public themselves.
@@ -150,7 +150,7 @@ test.describe('signed-in user', () => {
     await expect(page.getByText(/Free plan/)).toBeVisible();
   });
 
-  test('the Connections page explains the YouTube permission, and the privacy policy names the same scope', async ({ page, context }) => {
+  test('the Destinations page explains the YouTube permission, and the privacy policy names the same scope', async ({ page, context }) => {
     await signIn(context);
     await page.goto('/connections');
     const note = page.getByTestId('youtube-permission-note');
@@ -1167,7 +1167,7 @@ test.describe('lower third banner (Pro)', () => {
     await page.goto(`/streams/${id}/studio`);
     await page.getByRole('button', { name: /Start my camera/ }).click();
     await expect(page.getByRole('button', { name: /Camera on/ })).toBeVisible();
-    await studioTab(page, 'Titles');
+    await studioTab(page, 'Banners');
     const size = await page.evaluate(() => { const c = document.querySelector('canvas.studio-canvas') as HTMLCanvasElement; return { width: c.width, height: c.height }; });
     return { id, ...size };
   };

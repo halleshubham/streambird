@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, RefreshCw } from 'lucide-react';
 import {
   listConnections,
   connectTwitchManual,
@@ -19,6 +19,8 @@ import { DocsLink } from '../components/DocsLink';
 import { Notice, PageHeader, PlatformTile } from '../components/host/HostKit';
 import { Button, Card, Input, buttonClass, confirm, toast } from '../components/ui';
 import { docsUrl } from '../docs';
+import { RTMP_TILES, capabilityFor, formDefaultsForTile } from '../lib/destinations';
+import type { RtmpTile } from '../lib/destinations';
 
 const OAUTH_NOTICE_ERRORS: Record<string, string> = {
   youtube_oauth_failed: "Connecting YouTube failed. Please try again.",
@@ -77,6 +79,8 @@ export function ConnectionsPage() {
   const [label, setLabel] = useState('');
   const [ingestServerUrl, setIngestServerUrl] = useState('');
   const [streamKey, setStreamKey] = useState('');
+  // A named shortcut (Kick, X, ...) pre-labels the custom RTMP form; guidance only, the host pastes the server URL and key.
+  const [tile, setTile] = useState<RtmpTile | null>(null);
   const [busy, setBusy] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -157,7 +161,7 @@ export function ConnectionsPage() {
         setConnections(c);
         setLoadError(null);
       })
-      .catch((err) => setLoadError(err instanceof ApiError ? err.message : 'Could not load your connections.'));
+      .catch((err) => setLoadError(err instanceof ApiError ? err.message : 'Could not load your destinations.'));
   }
 
   useEffect(refresh, []);
@@ -175,6 +179,7 @@ export function ConnectionsPage() {
       setLabel('');
       setIngestServerUrl('');
       setStreamKey('');
+      setTile(null);
       refresh();
       toast.success('Connection saved');
     } catch (err) {
@@ -202,15 +207,24 @@ export function ConnectionsPage() {
     }
   }
 
+  function chooseTile(t: RtmpTile) {
+    const d = formDefaultsForTile(t);
+    setTile(t);
+    setLabel(d.label);
+    setIngestServerUrl(d.ingestServerUrl);
+    document.getElementById('rtmp')?.scrollIntoView({ block: 'start' });
+    window.setTimeout(() => document.getElementById(d.ingestServerUrl ? 'streamKey' : 'ingestServerUrl')?.focus(), 0);
+  }
+
   const connectedNames = (p: 'youtube' | 'facebook') => (connections ?? []).filter((c) => c.platform === p).map((c) => c.label);
 
   return (
     <div className="ha-page connections-page">
       <PageHeader
-        title="Connections"
+        title="Destinations"
         subtitle={
           <>
-            Platforms StreamBird can send your stream to.{' '}
+            Where StreamBird sends your stream.{' '}
             <DocsLink page="connect-platforms">How to connect YouTube, Facebook and other platforms</DocsLink>
           </>
         }
@@ -290,7 +304,7 @@ export function ConnectionsPage() {
             {loadError}
           </p>
         ) : !connections ? (
-          <BirdLoader loading compact label="Loading your connections…" />
+          <BirdLoader loading compact label="Loading your destinations…" />
         ) : connections.length === 0 ? (
           <p className="ha-muted" style={{ marginTop: 6 }}>
             No platforms connected yet. Connect one below to pick it as a destination.
@@ -303,16 +317,31 @@ export function ConnectionsPage() {
                 <div className="ha-list-main">
                   <h3>{PLATFORM_LABELS[c.platform]}</h3>
                   <p className="connection-label">{c.label}</p>
+                  <p className="ha-conn-cap" data-testid="destination-capability">
+                    {capabilityFor(c.platform)}
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  className="ha-quiet ha-quiet--danger"
-                  aria-label={`Remove ${c.label}`}
-                  disabled={removingId !== null}
-                  onClick={() => void handleRemove(c.id, c.label)}
-                >
-                  Remove
-                </button>
+                <div className="ha-conn-actions" role="group" aria-label={`Actions for ${c.label}`}>
+                  {(c.platform === 'youtube' || c.platform === 'facebook') && (
+                    <a
+                      className="ha-quiet"
+                      href={`/api/platform-connections/${c.platform}/connect`}
+                      aria-label={`Reconnect ${c.label}`}
+                      title={`Sign in to ${PLATFORM_LABELS[c.platform]} again if its access stopped working`}
+                    >
+                      <RefreshCw size={14} aria-hidden="true" /> Reconnect
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="ha-quiet ha-quiet--danger"
+                    aria-label={`Remove ${c.label}`}
+                    disabled={removingId !== null}
+                    onClick={() => void handleRemove(c.id, c.label)}
+                  >
+                    Remove
+                  </button>
+                </div>
                 <LiveLink connection={c} />
               </li>
             ))}
@@ -321,7 +350,7 @@ export function ConnectionsPage() {
       </Card>
 
       <div>
-        <h2 style={{ marginBottom: 16 }}>Add a platform</h2>
+        <h2 style={{ marginBottom: 16 }}>Add a destination</h2>
         <div className="ha-add-grid">
           <Card as="section" className="ha-connect-card" aria-labelledby="yt-title">
             <div className="ha-row">
@@ -386,12 +415,24 @@ export function ConnectionsPage() {
         </div>
         <p className="ha-sm ha-muted" style={{ marginTop: 6 }}>
           Twitch doesn't expose your stream key through its API -- copy it from your Twitch dashboard (Creator Dashboard → Settings → Stream) and paste it below. The same works for any
-          other RTMP address.
+          other RTMP address, and it is free on every plan.
         </p>
+        <div className="ha-rtmp-tiles" role="group" aria-label="Platform shortcuts" data-testid="rtmp-tiles">
+          {RTMP_TILES.map((t) => (
+            <button key={t.id} type="button" className="ha-rtmp-tile" data-testid={`rtmp-tile-${t.id}`} aria-pressed={tile?.id === t.id} onClick={() => chooseTile(t)}>
+              {t.name}
+            </button>
+          ))}
+        </div>
+        {tile && (
+          <p className="ha-hint ha-rtmp-hint" role="status" data-testid="rtmp-tile-hint">
+            <b>{tile.name}:</b> {tile.hint} {tile.ingestUrl ? 'The server address is filled in for you.' : 'Paste the server address and key below.'}
+          </p>
+        )}
         <form onSubmit={handleConnect} style={{ marginTop: 16 }}>
           <div className="ha-rtmp-form">
             <Input id="label" label="Label" type="text" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="My Twitch channel" />
-            <Input id="ingestServerUrl" label="Ingest server URL" type="text" required value={ingestServerUrl} onChange={(e) => setIngestServerUrl(e.target.value)} placeholder="rtmp://live.twitch.tv/app" />
+            <Input id="ingestServerUrl" label="Ingest server URL" type="text" required value={ingestServerUrl} onChange={(e) => setIngestServerUrl(e.target.value)} placeholder={tile?.urlPlaceholder ?? 'rtmp://live.twitch.tv/app'} />
             <Input id="streamKey" label="Stream key" type="password" required value={streamKey} onChange={(e) => setStreamKey(e.target.value)} placeholder="live_xxxxxxxx" />
             <Button type="submit" busy={busy} disabled={!ingestServerUrl.trim() || !streamKey.trim()} style={{ marginBottom: 2 }}>
               Connect
@@ -408,7 +449,7 @@ export function ConnectionsPage() {
       <Card as="section" aria-labelledby="op-title">
         <h2 id="op-title">Other platforms</h2>
         <p className="ha-muted" style={{ marginTop: 4 }}>
-          LinkedIn Live is coming soon. Until then, any platform that gives you an RTMP server and stream key works with{' '}
+          Anything that gives you an RTMP server and stream key works with{' '}
           <Link to="#rtmp" className="ha-quiet" style={{ minHeight: 0, padding: 0 }}>
             the form above
           </Link>

@@ -5,7 +5,7 @@ import { prerenderedHtml } from '../lib/prerender';
 
 /**
  * "/" is the public marketing page for everyone, signed in or not (a signed-in visitor is NOT redirected: the header
- * button becomes "Dashboard" instead, see AuthCta). Every authenticated page lives at its own path (/dashboard), so
+ * button becomes "Home" instead, see AuthCta). Every authenticated page lives at its own path (/dashboard), so
  * this route doesn't have to live inside ProtectedRoute/AppShell.
  */
 export function HomeRoute() {

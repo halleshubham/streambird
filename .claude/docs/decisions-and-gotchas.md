@@ -3,7 +3,7 @@
 Short "why" records. When code looks odd, check here before "fixing" it. Add a line when you make a non-obvious call.
 
 ## Product / platform decisions
-- **YouTube scope = `youtube.force-ssl` only** (PR #28). `youtube.readonly` cannot create broadcasts; `youtube.upload` does not cover `liveBroadcasts`/`liveStreams`; `youtube` (broader) was removed to satisfy Google's "narrowest scope" review. Google's OAuth verification is **approved** for this set. Adding any scope, or calling an API outside the documented list, risks the approval. The privacy policy and Connections page quote the permission wording — keep them in sync (tests pin it).
+- **YouTube scope = `youtube.force-ssl` only** (PR #28). `youtube.readonly` cannot create broadcasts; `youtube.upload` does not cover `liveBroadcasts`/`liveStreams`; `youtube` (broader) was removed to satisfy Google's "narrowest scope" review. Google's OAuth verification is **approved** for this set. Adding any scope, or calling an API outside the documented list, risks the approval. The privacy policy and Destinations page (route `/connections`) quote the permission wording — keep them in sync (tests pin it).
 - **No video upload through the API.** The picture goes RTMP → the ingest address returned by `liveStreams.insert`.
 - **Facebook broadcasts are not pre-created** for scheduled streams (Graph API rejects "Scheduled Live" — `(#100) Scheduled Live has been deprecated`); only YouTube pre-creates (`canPrescheduleBroadcast`).
 - **Compositing in the host's browser** (canvas + Web Audio), not on the server: server cost stays near zero; a paid server-side compositor (`compositing_mode='server_egress'`) exists only in the schema.

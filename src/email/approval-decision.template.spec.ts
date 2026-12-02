@@ -10,6 +10,10 @@ describe('buildApprovalDecisionEmail', () => {
     expect(html).toContain('STUDIO READY');
     expect(html).toContain('/icon-192.png');
     expect(text).toContain(SUPPORT_EMAIL);
+    // The page was renamed from Connections to Destinations (the route is unchanged).
+    expect(text).toContain('under Destinations');
+    expect(html).toContain('under Destinations');
+    expect(html).not.toContain('under Connections');
   });
 
   it('rejection: polite, gives no reason, no login link, and points to support', () => {

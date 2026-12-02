@@ -240,7 +240,7 @@ export function LandingPage() {
             mix-minus audio and your own branding. No app to install, no managed-cloud markup.
           </p>
           <div className="pub-hero-actions">
-            <AuthCta variant="primary" size="lg" authedLabel="Open dashboard" testId="hero-dashboard">
+            <AuthCta variant="primary" size="lg" authedLabel="Open Home" testId="hero-dashboard">
               Go live free
             </AuthCta>
             <a href="#how" className={buttonClass('ghost', 'lg')}>
@@ -419,7 +419,7 @@ export function LandingPage() {
             <p>Set up your company in a minute and go live today.</p>
             <div className="pub-cta-actions">
               {authed ? (
-                <AuthCta className="pub-cta-primary" authedLabel="Open dashboard" testId="cta-dashboard">
+                <AuthCta className="pub-cta-primary" authedLabel="Open Home" testId="cta-dashboard">
                   Log in
                 </AuthCta>
               ) : (

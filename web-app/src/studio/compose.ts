@@ -61,7 +61,7 @@ export const LAYOUTS = [
   { id: 'panel-slide-centre', name: 'Panel + slides: slide in the middle', group: 'Panel + slides: 4 to 8', maxPeople: 8, minPeople: 4, hasSlide: true, description: 'The slide in the centre with the panel split into a column on each side.' },
 
   // TV news debate: headline bar on top, up to four guests in a 2x2 block (name bar under each tile), the anchor (host) tall on the right.
-  { id: 'news-debate', name: 'TV news debate: headline, guests and anchor', group: 'News', maxPeople: 5, hasSlide: false, description: 'A headline bar across the top, the guests (up to four) in a block on the left with a name bar under each, and the anchor tall on the right. Set the headline in Titles.' },
+  { id: 'news-debate', name: 'TV news debate', group: 'News', maxPeople: 5, hasSlide: false, description: 'A headline bar across the top, the guests (up to four) in a block on the left with a name bar under each, and the anchor tall on the right. Set the headline in Banners.' },
 ] as const satisfies readonly LayoutDef[];
 
 export type LayoutId = (typeof LAYOUTS)[number]['id'];

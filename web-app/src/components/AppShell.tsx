@@ -12,9 +12,9 @@ const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'active' :
 
 /**
  * Host app shell. Desktop/tablet: sticky header (brand, nav pills, email + Log out). Phones (<= 640 px): slim header
- * (brand + account avatar) and a fixed bottom tab bar: Home, Upcoming, Connect, Brand, More (Billing, Docs, Team, Log out).
- * Both navs are always in the DOM; CSS shows one, so the desktop link names (Dashboard, Upcoming, Connections, Brand,
- * Billing, Team, Log out) that tests use stay reachable and only one set is ever visible to a user or a screen reader.
+ * (brand + account avatar) and a fixed bottom tab bar: Home, Upcoming, Destinations, Brand, More (Billing, Docs, Members, Log out).
+ * Both navs are always in the DOM; CSS shows one, so the desktop link names (Home, Upcoming, Destinations, Brand,
+ * Billing, Members, Log out) that tests use stay reachable and only one set is ever visible to a user or a screen reader.
  */
 export function AppShell() {
   const { user, logout } = useAuth();
@@ -42,13 +42,13 @@ export function AppShell() {
         </Link>
         <nav aria-label="Main" className="app-nav">
           <NavLink to="/dashboard" className={navClass}>
-            Dashboard
+            Home
           </NavLink>
           <NavLink to="/streams/upcoming" className={navClass}>
             Upcoming
           </NavLink>
           <NavLink to="/connections" className={navClass}>
-            Connections
+            Destinations
           </NavLink>
           <NavLink to="/brand" className={navClass}>
             Brand
@@ -59,7 +59,7 @@ export function AppShell() {
           <DocsLink className="nav-docs-link" />
           {isAdmin && (
             <NavLink to="/team" className={navClass}>
-              Team
+              Members
             </NavLink>
           )}
         </nav>
@@ -96,7 +96,7 @@ export function AppShell() {
         </NavLink>
         <NavLink to="/connections" className={navClass}>
           <Plug size={22} aria-hidden="true" />
-          Connect
+          Destinations
         </NavLink>
         <NavLink to="/brand" className={navClass}>
           <Palette size={22} aria-hidden="true" />
@@ -126,7 +126,7 @@ export function AppShell() {
               {isAdmin && (
                 <li>
                   <Link to="/team" onClick={close}>
-                    Team
+                    Members
                   </Link>
                 </li>
               )}

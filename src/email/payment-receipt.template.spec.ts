@@ -13,6 +13,7 @@ describe('buildPaymentReceiptEmail', () => {
     expect(html).toContain('₹1,999');
     expect(html).toContain('pay_ABC123');
     expect(html).toContain('href="https://streambird.test/dashboard"');
+    expect(html).toContain('Go to Home'); // the dashboard page is called Home now; the link target is unchanged
   });
 
   it('shows the end date in Indian time, not UTC', () => {

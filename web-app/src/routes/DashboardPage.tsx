@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Radio } from 'lucide-react';
+import { CalendarPlus, Radio, Video } from 'lucide-react';
 import { getMyAccount } from '../api/accounts';
 import { listStreams } from '../api/streams';
 import { listConnections } from '../api/connections';
@@ -19,8 +19,43 @@ import { PLATFORM_LABELS } from '../components/PlatformBadge';
 import { Card, EmptyState, buttonClass, cx } from '../components/ui';
 import type { Account, BrandKit, EffectiveLimits, Platform, PlatformConnection, StreamListItem as StreamListItemType, StreamPreset } from '../types/api';
 
-/** The platforms the Connections card offers a "Connect" row for when none is connected yet. */
+/** The platforms the Destinations card offers a "Connect" row for when none is connected yet. */
 const OFFERED: Platform[] = ['youtube', 'facebook', 'twitch'];
+
+/**
+ * "Create" row at the top of Home (StreamYard-style entry points). Live stream opens the New stream form on "Go live now",
+ * Schedule opens the same form on its Schedule tab. Deliberately slim (two compact cards) so the presets below stay
+ * above the fold on a laptop and on a phone.
+ */
+function CreateRow() {
+  return (
+    <section aria-labelledby="create-title" className="ha-create" data-testid="create-row">
+      <h2 id="create-title" className="ha-create-title">
+        Create
+      </h2>
+      <div className="ha-create-row">
+        <Link to="/streams/new" className="ha-create-card" data-testid="create-live" aria-label="Create a live stream">
+          <span className="ha-create-icon ha-create-icon--live" aria-hidden="true">
+            <Video size={20} />
+          </span>
+          <span className="ha-create-text">
+            <b>Live stream</b>
+            <span>Start in the studio</span>
+          </span>
+        </Link>
+        <Link to="/streams/new?mode=schedule" className="ha-create-card" data-testid="create-schedule" aria-label="Create a scheduled stream">
+          <span className="ha-create-icon" aria-hidden="true">
+            <CalendarPlus size={20} />
+          </span>
+          <span className="ha-create-text">
+            <b>Schedule</b>
+            <span>Plan it for later</span>
+          </span>
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 export function DashboardPage() {
   const [account, setAccount] = useState<Account | null>(null);
@@ -28,7 +63,7 @@ export function DashboardPage() {
   const [streams, setStreams] = useState<StreamListItemType[] | null>(null);
   const [upcoming, setUpcoming] = useState<StreamListItemType[]>([]);
   const [error, setError] = useState<string | null>(null);
-  // Presets are a convenience: if any of these three fail the dashboard still works without the section.
+  // Presets are a convenience: if any of these three fail Home still works without the section.
   const [presets, setPresets] = useState<StreamPreset[] | null>(null);
   const [kits, setKits] = useState<BrandKit[]>([]);
   const [limits, setLimits] = useState<EffectiveLimits | null>(null);
@@ -51,7 +86,7 @@ export function DashboardPage() {
         setStreams(streamsRes.items.filter((s) => !(s.isScheduledEvent && s.status === 'scheduled')));
         setUpcoming(upcomingRes.items);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load dashboard.'));
+      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load Home.'));
   }, []);
 
   const loading = !account || !connections || !streams;
@@ -61,7 +96,7 @@ export function DashboardPage() {
       <div className="ha-page">
         <EmptyState
           tone="error"
-          title="We couldn't load your dashboard"
+          title="We couldn't load Home"
           action={
             <button type="button" className={buttonClass('secondary')} onClick={() => window.location.reload()}>
               Try again
@@ -75,7 +110,7 @@ export function DashboardPage() {
   }
 
   if (loading) {
-    return <BirdLoader loading compact label="Loading your dashboard…" />;
+    return <BirdLoader loading compact label="Loading Home…" />;
   }
 
   const hasConnections = connections.length > 0;
@@ -153,7 +188,7 @@ export function DashboardPage() {
   return (
     <div className="ha-page dashboard">
       <PageHeader
-        title="Welcome back"
+        title="Home"
         subtitle="Pick a preset and you are live in one tap."
         actions={
           <Link to="/streams/new" className={cx(buttonClass('secondary'), 'go-live-cta')}>
@@ -161,6 +196,8 @@ export function DashboardPage() {
           </Link>
         }
       />
+
+      <CreateRow />
 
       {presets && <PresetsSection connections={connections} kits={kits} limits={limits} presets={presets} onChange={setPresets} />}
 
@@ -199,7 +236,7 @@ export function DashboardPage() {
 
         <Card as="section" aria-labelledby="cn-title">
           <div className="ha-section-head" style={{ marginBottom: 0 }}>
-            <h2 id="cn-title">Connections</h2>
+            <h2 id="cn-title">Destinations</h2>
             <Link to="/connections" className="ha-quiet">
               Manage
             </Link>

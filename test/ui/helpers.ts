@@ -41,7 +41,7 @@ export async function newStream(api: APIRequestContext, orientation?: 'landscape
   return stream.id as string;
 }
 
-export type StudioTabName = 'People' | 'Look' | 'Titles' | 'Scenes' | 'Ads';
+export type StudioTabName = 'People' | 'Look' | 'Banners' | 'Scenes' | 'Ads' | 'Widgets' | 'Notes';
 export const studioTab = (page: Page, name: StudioTabName) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 
 /** A solid-colour PNG of any size, built by hand (zlib + CRC) so a test knows every pixel it will see on the canvas. */

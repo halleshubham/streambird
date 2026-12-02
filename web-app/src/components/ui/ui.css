@@ -576,3 +576,26 @@ html.ui-scroll-locked {
     animation: none;
   }
 }
+
+/* Field meta row: hint on the left, "n / max" counter on the right */
+.ui-field-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ui-field-meta .ui-field-hint {
+  flex: 1;
+  min-width: 0;
+}
+.ui-field-counter {
+  flex: none;
+  margin-top: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ui-field-counter--over {
+  color: var(--danger-text);
+  font-weight: 700;
+}

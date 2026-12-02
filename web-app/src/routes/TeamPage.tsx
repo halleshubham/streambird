@@ -45,7 +45,7 @@ export function TeamPage() {
   if (user?.role !== 'company_admin') {
     return (
       <div className="ha-page page">
-        <EmptyState title="Only a Company Admin can manage the team">Ask your company admin to add or remove people.</EmptyState>
+        <EmptyState title="Only a Company Admin can manage members">Ask your company admin to add or remove people.</EmptyState>
       </div>
     );
   }
@@ -90,10 +90,10 @@ export function TeamPage() {
 
   return (
     <div className="ha-page page">
-      <PageHeader title="Team" subtitle="People in your company who can stream with your connections and brand kits." />
+      <PageHeader title="Members" subtitle="People in your company who can stream with your destinations and brand kits." />
 
       <Card as="section" aria-labelledby="invite-title">
-        <h2 id="invite-title">Invite a teammate</h2>
+        <h2 id="invite-title">Invite a member</h2>
         <form className="ha-invite inline-form" style={{ marginTop: 16 }} onSubmit={handleInvite}>
           <Input id="invite-email" label="Email" type="email" required placeholder="teammate@yourcompany.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Button type="submit" busy={busy} disabled={!email.trim()} style={{ marginBottom: 2 }}>
@@ -108,12 +108,12 @@ export function TeamPage() {
       </Card>
 
       <Card as="section" aria-labelledby="members-title">
-        <h2 id="members-title">Members</h2>
+        <h2 id="members-title">People in your company</h2>
         {members === null ? (
-          <BirdLoader loading compact label="Loading your team…" />
+          <BirdLoader loading compact label="Loading members…" />
         ) : members.length === 0 ? (
           <p className="ha-muted" style={{ marginTop: 6 }}>
-            No team members yet. Invite a teammate above.
+            No other members yet. Invite someone above.
           </p>
         ) : (
           <div className="ha-table-wrap table-scroll" style={{ marginTop: 12 }}>

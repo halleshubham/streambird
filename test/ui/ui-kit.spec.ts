@@ -140,7 +140,7 @@ test.describe('toasts', () => {
     await expect(ok).toBeVisible();
     await expect(err).toBeVisible();
     // The page behind stays usable (toasts never trap focus or cover the nav).
-    await expect(page.getByRole('link', { name: 'Connections' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Destinations' })).toBeVisible();
 
     await ok.getByRole('button', { name: 'Undo' }).click();
     await expect(ok).toHaveCount(0);
@@ -166,8 +166,8 @@ test.describe('app shell', () => {
     const { email } = await signIn(context);
     await page.goto('/dashboard');
     const nav = page.getByRole('navigation', { name: 'Main' });
-    for (const name of ['Dashboard', 'Upcoming', 'Connections', 'Brand', 'Billing']) await expect(nav.getByRole('link', { name })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+    for (const name of ['Home', 'Upcoming', 'Destinations', 'Brand', 'Billing']) await expect(nav.getByRole('link', { name })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Tab bar' })).toBeHidden();
@@ -181,13 +181,13 @@ test.describe('app shell', () => {
     await page.screenshot({ path: 'test-results/shell-desktop.png' });
   });
 
-  test('phone (390px): bottom tab bar with Home/Upcoming/Connect/Brand/More, More sheet (Billing, Docs, Log out), no horizontal scroll, toasts sit above the bar', async ({ page, context }) => {
+  test('phone (390px): bottom tab bar with Home/Upcoming/Destinations/Brand/More, More sheet (Billing, Docs, Log out), no horizontal scroll, toasts sit above the bar', async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await signIn(context);
     await page.goto('/dashboard');
     const bar = page.getByRole('navigation', { name: 'Tab bar' });
     await expect(bar).toBeVisible();
-    for (const name of ['Home', 'Upcoming', 'Connect', 'Brand']) await expect(bar.getByRole('link', { name })).toBeVisible();
+    for (const name of ['Home', 'Upcoming', 'Destinations', 'Brand']) await expect(bar.getByRole('link', { name })).toBeVisible();
     await expect(bar.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden(); // desktop nav is replaced, never both
     await noHorizontalScroll(page);
@@ -202,7 +202,7 @@ test.describe('app shell', () => {
     await page.screenshot({ path: 'test-results/shell-phone.png' });
 
     // Navigation through the bar.
-    await bar.getByRole('link', { name: 'Connect' }).click();
+    await bar.getByRole('link', { name: 'Destinations' }).click();
     await expect(page).toHaveURL(/\/connections$/);
     await noHorizontalScroll(page);
 

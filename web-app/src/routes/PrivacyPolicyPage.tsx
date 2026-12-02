@@ -174,7 +174,7 @@ export function PrivacyPolicyPage() {
           legal or security purposes.
         </p>
         <p>
-          You can disconnect a connected platform at any time from the Connections
+          You can disconnect a connected platform at any time from the Destinations
           page. When you do, we delete the credentials we stored for it (the
           encrypted tokens or stream key) and, for YouTube, we also revoke
           StreamBird's access with Google. Facebook does not let an app revoke a

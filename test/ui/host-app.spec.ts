@@ -3,7 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { APP, acceptConfirm, apiHeaders, cancelConfirm, confirmDialog, patchFreePlan, signIn, solidPng } from './helpers';
 
 /**
- * The redesigned host-app pages (Dashboard, Upcoming, New stream, Stream detail, Connections, Brand, Billing, Team):
+ * The redesigned host-app pages (Home, Upcoming, New stream, Stream detail, Destinations, Brand, Billing, Members):
  * their states, the dialogs/toasts they use, and "no sideways scroll" at desktop and phone width.
  */
 
@@ -60,7 +60,7 @@ test.describe('dashboard', () => {
     await schedule(api, conn.id, 'Product walkthrough');
     await api.post(`${APP}/api/presets`, { data: { name: 'Friday show', config: { orientation: 'landscape', destinationIds: [conn.id], quality: 'hd', tickerEnabled: false } }, headers: apiHeaders });
     await bothWidths(page, '/dashboard', async () => {
-      await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
       await expect(page.getByRole('article', { name: 'Friday show' })).toBeVisible();
     });
     const card = page.getByRole('article', { name: 'Friday show' });
@@ -94,7 +94,7 @@ test.describe('upcoming', () => {
     const { api } = await signIn(context);
     await bothWidths(page, '/streams/upcoming', async () => {
       await expect(page.getByRole('heading', { name: 'Upcoming streams' })).toBeVisible();
-      await expect(page.getByText('Nothing scheduled yet')).toBeVisible();
+      await expect(page.getByText('You have nothing scheduled yet')).toBeVisible();
     });
     const conn = await addTwitch(api);
     const s = await schedule(api, conn.id, 'Community hangout');
@@ -399,17 +399,18 @@ test.describe('team', () => {
       });
     });
     await bothWidths(page, '/team', async () => {
-      await expect(page.getByRole('heading', { name: 'Invite a teammate' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Invite a member' })).toBeVisible();
       await expect(page.getByRole('cell', { name: 'maya@acme.example', exact: true })).toBeVisible();
     });
     await expect(page.getByRole('button', { name: 'Remove maya@acme.example' })).toBeVisible();
     await expect(page.getByRole('cell', { name: new RegExp(`${email}.*\\(you\\)`) })).toBeVisible();
   });
 
-  test('anyone else is told only a company admin can manage the team', async ({ page, context }) => {
+  test('anyone else is told only a company admin can manage members', async ({ page, context }) => {
     await signIn(context);
     await page.goto('/team');
-    await expect(page.getByRole('heading', { name: 'Only a Company Admin can manage the team' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Only a Company Admin can manage members' })).toBeVisible();
   });
 });
 
@@ -428,11 +429,11 @@ test.describe('feedback', () => {
     await noSidewaysScroll(page);
   });
 
-  test('a dashboard that cannot load shows an error with Try again', async ({ page, context }) => {
+  test('Home that cannot load shows an error with Try again', async ({ page, context }) => {
     await signIn(context);
     await page.route('**/api/accounts/me', (route) => route.fulfill({ status: 500, json: { message: 'Server hiccup' } }));
     await page.goto('/dashboard');
-    await expect(page.getByRole('alert')).toContainText("We couldn't load your dashboard");
+    await expect(page.getByRole('alert')).toContainText("We couldn't load Home");
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 });

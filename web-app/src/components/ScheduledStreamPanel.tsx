@@ -480,8 +480,8 @@ function EditSchedule({
   return (
     <Card as="form" onSubmit={submit} className="ha-form" aria-label="Edit details">
       <h2>Edit details</h2>
-      <Input id="edit-title" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <TextArea id="edit-desc" label="Description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+      <Input id="edit-title" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} counter={{ value: title.length, max: 200, testId: 'edit-title-counter' }} />
+      <TextArea id="edit-desc" label="Description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} counter={{ value: description.length, max: 5000, testId: 'edit-desc-counter' }} />
       <div className="ha-form-grid">
         <Input
           id="edit-when"
