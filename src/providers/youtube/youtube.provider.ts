@@ -5,7 +5,7 @@ import { Platform } from '../../common/enums/platform.enum';
 import { EncryptionService } from '../../encryption/encryption.service';
 import { GoogleOAuthService } from '../../auth/google-oauth.service';
 import { PlatformConnection } from '../../platform-connections/entities/platform-connection.entity';
-import { BroadcastMeta, BroadcastResult, StreamProvider } from '../stream-provider.interface';
+import { BroadcastMeta, BroadcastResult, LiveComment, LiveCommentsCursor, LiveCommentsPage, StreamProvider } from '../stream-provider.interface';
 import type { ThumbnailImage } from '../../streams/thumbnail.util';
 
 export interface YouTubeCredentials {
@@ -261,5 +261,52 @@ export class YouTubeProvider implements StreamProvider {
 
     const raw = result.items[0]?.liveStreamingDetails?.concurrentViewers;
     return raw ? parseInt(raw, 10) : 0;
+  }
+
+  /**
+   * Live chat of a broadcast: viewers' text messages only (no Super Chat
+   * money, no member events). Read-only, same `youtube.force-ssl` scope.
+   * Costs about 5 quota units per read, so the caller throttles hard.
+   */
+  async getLiveComments(
+    conn: PlatformConnection,
+    platformBroadcastId: string,
+    state: LiveCommentsCursor,
+  ): Promise<LiveCommentsPage> {
+    const accessToken = await this.getValidAccessToken(conn);
+    let chatId = state.chatId;
+    if (!chatId) {
+      const b = await this.callApi<{ items: Array<{ snippet?: { liveChatId?: string } }> }>(
+        `/liveBroadcasts?part=snippet&id=${encodeURIComponent(platformBroadcastId)}`,
+        accessToken,
+      );
+      chatId = b.items[0]?.snippet?.liveChatId;
+      if (!chatId) throw new Error('This broadcast has no live chat (chat may be turned off)');
+    }
+    const q =
+      `/liveChat/messages?liveChatId=${encodeURIComponent(chatId)}&part=snippet,authorDetails&maxResults=200` +
+      (state.pageToken ? `&pageToken=${encodeURIComponent(state.pageToken)}` : '');
+    const r = await this.callApi<{
+      nextPageToken?: string;
+      pollingIntervalMillis?: number;
+      items?: Array<{
+        id: string;
+        snippet?: { type?: string; publishedAt?: string; displayMessage?: string; textMessageDetails?: { messageText?: string } };
+        authorDetails?: { displayName?: string };
+      }>;
+    }>(q, accessToken);
+    const comments: LiveComment[] = [];
+    for (const m of r.items ?? []) {
+      if (m.snippet?.type !== 'textMessageEvent') continue;
+      const text = (m.snippet.textMessageDetails?.messageText ?? m.snippet.displayMessage ?? '').trim();
+      if (!text) continue;
+      comments.push({
+        id: m.id,
+        author: (m.authorDetails?.displayName ?? 'Viewer').trim() || 'Viewer',
+        text,
+        at: m.snippet.publishedAt ?? new Date().toISOString(),
+      });
+    }
+    return { comments, cursor: { chatId, pageToken: r.nextPageToken ?? state.pageToken }, pollAfterMs: r.pollingIntervalMillis ?? 10_000 };
   }
 }

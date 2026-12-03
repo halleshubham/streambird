@@ -369,11 +369,12 @@ export function ConnectionsPage() {
                 <li>Create the live broadcast and its stream for your event, and connect the two.</li>
                 <li>Update the title, description, privacy, start time and thumbnail you set in StreamBird.</li>
                 <li>Start the broadcast when you go live, end it when you end the stream, and read its status so you can see whether it is live.</li>
+                <li>Read the live chat messages of the broadcast you are streaming, so you can see them in the studio and choose to show one on screen (only while you are live; StreamBird does not store them).</li>
                 <li>Delete a scheduled broadcast that StreamBird created, if you cancel that stream.</li>
                 <li>Read your channel's name, so you can see which channel is connected.</li>
               </ul>
               <p style={{ marginTop: 8 }}>
-                <b style={{ display: 'inline' }}>What it never does:</b> read or post comments, change captions or ratings, upload, edit or delete videos you already have, or touch anything except
+                <b style={{ display: 'inline' }}>What it never does:</b> post, reply to, moderate or delete comments, change captions or ratings, upload, edit or delete videos you already have, or touch anything except
                 the broadcasts StreamBird itself created. Disconnecting a channel here revokes the access with Google.
               </p>
             </div>

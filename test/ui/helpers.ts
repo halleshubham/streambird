@@ -22,7 +22,7 @@ export async function signIn(context: BrowserContext, opts: { superadmin?: boole
 }
 
 /** The Free plan is the plan every test account is on: change it as the superadmin (and always put it back). */
-export async function patchFreePlan(browser: import('@playwright/test').Browser, patch: { watermark?: boolean; assetStorageMb?: number }): Promise<void> {
+export async function patchFreePlan(browser: import('@playwright/test').Browser, patch: { watermark?: boolean; assetStorageMb?: number; canLowerThird?: boolean }): Promise<void> {
   const ctx = await browser.newContext();
   const admin = await signIn(ctx, { superadmin: true });
   const res = await admin.api.patch(`${APP}/api/superadmin/plans/free`, { data: patch, headers: apiHeaders });
@@ -41,7 +41,7 @@ export async function newStream(api: APIRequestContext, orientation?: 'landscape
   return stream.id as string;
 }
 
-export type StudioTabName = 'People' | 'Look' | 'Banners' | 'Scenes' | 'Ads' | 'Widgets' | 'Notes';
+export type StudioTabName = 'People' | 'Look' | 'Banners' | 'Scenes' | 'Ads' | 'Widgets' | 'Comments' | 'Notes';
 export const studioTab = (page: Page, name: StudioTabName) => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 
 /** A solid-colour PNG of any size, built by hand (zlib + CRC) so a test knows every pixel it will see on the canvas. */

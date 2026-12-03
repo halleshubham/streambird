@@ -13,6 +13,27 @@ export function getStreamStatus(id: string): Promise<StreamStatusResponse> {
   return api.get(`/streams/${id}/status`);
 }
 
+export interface LiveCommentItem {
+  seq: number;
+  id: string;
+  author: string;
+  text: string;
+  at: string;
+  platform: string;
+  source: string;
+}
+export interface LiveCommentsResponse {
+  state: 'ok' | 'unavailable' | 'paused';
+  message: string | null;
+  comments: LiveCommentItem[];
+  latest: number;
+  pollAfterMs: number;
+}
+
+export function getLiveComments(id: string, since: number): Promise<LiveCommentsResponse> {
+  return api.get(`/streams/${id}/comments?since=${since}`);
+}
+
 export function createStream(dto: {
   /** Optional when the stream's brand kit has a default title; blank/omitted takes it (else the server answers 400). */
   title?: string;

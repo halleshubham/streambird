@@ -45,6 +45,7 @@ import {
   Clock,
   CircleHelp,
   NotebookPen,
+  MessageSquare,
   Shapes,
 } from 'lucide-react';
 import { useHostStudio, RESOLUTIONS, MAX_SLIDES } from '../../studio/useHostStudio';
@@ -74,7 +75,7 @@ import { ClockFields } from '../../components/ClockFields';
 import { SupportControlPage } from './SupportControlPage';
 import { offAdPlacements } from '../../studio/adOff';
 import { UploadLoader } from '../../components/UploadLoader';
-import { EndScreen, InviteShare, NotesPanel, QrPanel, StageBadges } from '../../components/StudioWidgets';
+import { CommentsPanel, EndScreen, InviteShare, NotesPanel, QrPanel, StageBadges } from '../../components/StudioWidgets';
 import { totalViewers } from '../../studio/stageBadges';
 import { docsUrl } from '../../docs';
 import { STUDIO_TIPS } from '../../lib/tips';
@@ -91,7 +92,7 @@ function goLiveNames(destinations: StreamStatusDestination[], byId: Map<string, 
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-type SideTabId = 'people' | 'look' | 'titles' | 'scenes' | 'ads' | 'widgets' | 'notes';
+type SideTabId = 'people' | 'look' | 'titles' | 'scenes' | 'ads' | 'widgets' | 'comments' | 'notes';
 const SIDE_TAB_KEY = 'streambird:studio:sidetab:v1';
 const DRAWER_KEY = 'streambird:studio:drawer:v1';
 const PHONE_QUERY = '(max-width: 720px)';
@@ -114,6 +115,7 @@ const SIDE_TABS: Array<{ id: SideTabId; label: string; icon: typeof Users }> = [
   { id: 'scenes', label: 'Scenes', icon: Clapperboard },
   { id: 'ads', label: 'Ads', icon: Megaphone },
   { id: 'widgets', label: 'Widgets', icon: Shapes },
+  { id: 'comments', label: 'Comments', icon: MessageSquare },
   { id: 'notes', label: 'Notes', icon: NotebookPen },
 ];
 
@@ -167,6 +169,7 @@ function HostStudio() {
     needsLogin,
     stream,
     status,
+    dismissStatus,
     inviteMessage,
     lastInvite,
     maxGuests,
@@ -685,7 +688,7 @@ function HostStudio() {
           aria-label="Customize"
           aria-expanded={customizeOpen}
           aria-controls="studio-side-panels"
-          title="People, look, banners, scenes, ads, widgets and notes"
+          title="People, look, banners, scenes, ads, widgets, comments and notes"
           onClick={() => setCustomizeOpen((o) => !o)}
         >
           <SlidersHorizontal size={16} aria-hidden="true" /> <span>Customize</span>
@@ -1240,6 +1243,18 @@ function HostStudio() {
           <div role="tabpanel" id="studio-panel-widgets" aria-labelledby="studio-tab-widgets" hidden={sideTab !== 'widgets'}>
             <QrPanel qr={qr} shown={qrShown} defaultUrl={defaultQrUrl} onChange={actions.setQr} onShown={actions.setQrShown} />
           </div>
+          <div role="tabpanel" id="studio-panel-comments" aria-labelledby="studio-tab-comments" hidden={sideTab !== 'comments'}>
+            <CommentsPanel
+              streamId={stream.id}
+              isLive={isLive}
+              active={sideTab === 'comments'}
+              canShow={canLowerThird}
+              onShow={(author, text) => {
+                actions.setLowerThird({ title: author, subtitle: text });
+                actions.showLowerThird();
+              }}
+            />
+          </div>
           <div role="tabpanel" id="studio-panel-notes" aria-labelledby="studio-tab-notes" hidden={sideTab !== 'notes'}>
             <NotesPanel streamId={stream.id} />
           </div>
@@ -1266,6 +1281,11 @@ function HostStudio() {
                 <p className={`status${status.isError ? ' error' : status.warn ? ' warn' : ''}`} role={status.warn ? 'status' : undefined} data-testid={status.warn ? 'studio-status-warn' : undefined}>
                   {isInProgress(status.text) && <BirdBusy overlay={!!status.busy} />}
                   {status.text}
+                  {!isInProgress(status.text) && (
+                    <button type="button" className="status-close" aria-label="Dismiss message" onClick={dismissStatus}>
+                      ×
+                    </button>
+                  )}
                 </p>
               )}
               {status?.failures && <DestinationFailures items={status.failures} />}
@@ -1366,7 +1386,7 @@ function HostStudio() {
           aria-label="Customize"
           aria-expanded={customizeOpen}
           aria-controls="studio-side-panels"
-          title="People, look, banners, scenes, ads, widgets and notes"
+          title="People, look, banners, scenes, ads, widgets, comments and notes"
           onClick={() => setCustomizeOpen((o) => !o)}
         >
           <SlidersHorizontal size={20} /> <span className="dock-label">Customize</span>

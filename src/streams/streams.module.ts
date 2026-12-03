@@ -1,4 +1,5 @@
 import { SessionLimitService } from './session-limit.service';
+import { LiveCommentsService } from './live-comments.service';
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LiveStream } from './entities/live-stream.entity';
@@ -30,7 +31,7 @@ import { AssetsModule } from '../assets/assets.module';
     // StudioSignalingGateway's doc comment on that).
     forwardRef(() => StudioModule),
   ],
-  providers: [StreamsService, GlitchRecoveryService, StaleStreamReaperService, StreamSchedulingService, SessionLimitService],
+  providers: [StreamsService, GlitchRecoveryService, StaleStreamReaperService, StreamSchedulingService, SessionLimitService, LiveCommentsService],
   controllers: [StreamsController],
   exports: [StreamsService, GlitchRecoveryService, StreamSchedulingService],
 })

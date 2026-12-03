@@ -35,6 +35,7 @@ import { AccountGuard, AccountRequest } from '../common/guards/account.guard';
 import { StreamCreateThrottlerGuard } from '../common/guards/stream-create-throttler.guard';
 import { CurrentAccount } from '../common/decorators/current-account.decorator';
 import { Account } from '../accounts/entities/account.entity';
+import { LiveCommentsService } from './live-comments.service';
 
 @Controller('streams')
 @UseGuards(AccountGuard)
@@ -42,6 +43,7 @@ export class StreamsController {
   constructor(
     private readonly streamsService: StreamsService,
     private readonly scheduling: StreamSchedulingService,
+    private readonly comments: LiveCommentsService,
   ) {}
 
   @Post()
@@ -238,6 +240,17 @@ export class StreamsController {
   ) {
     const stream = await this.streamsService.findByIdOrThrow(id, account.id);
     return plainToInstance(StreamResponseDto, stream, { excludeExtraneousValues: true });
+  }
+
+  /** Live chat of the stream's YouTube destinations; `since` = the last `seq` the studio already has. */
+  @Get(':id/comments')
+  async liveComments(
+    @CurrentAccount() account: Account,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('since') since?: string,
+  ) {
+    const n = Number.parseInt(since ?? '0', 10);
+    return this.comments.get(id, account.id, Number.isFinite(n) && n > 0 ? n : 0);
   }
 
   @Get(':id/status')
