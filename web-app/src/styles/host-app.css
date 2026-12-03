@@ -774,6 +774,10 @@
   background: var(--surface);
   box-shadow: 0 1px 3px rgba(28, 24, 48, 0.15);
 }
+.ha-tabs button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .ha-more {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -1598,7 +1602,9 @@
     align-items: stretch;
   }
   .ha-tabs button {
-    padding: 0 16px;
+    padding: 0 8px;
+    font-size: 13px;
+    white-space: nowrap;
   }
   .ha-slot {
     flex-direction: column;

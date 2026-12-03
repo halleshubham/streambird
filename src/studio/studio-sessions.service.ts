@@ -47,6 +47,13 @@ export class StudioSessionsService {
     return this.sessions.findOne({ where: { liveStreamId } });
   }
 
+  /** Whether the host's studio ever connected to this stream's session (a record-only stream nobody opened is abandoned). */
+  async hostEverJoined(liveStreamId: string): Promise<boolean> {
+    const session = await this.findByLiveStreamId(liveStreamId);
+    if (!session) return false;
+    return (await this.participants.count({ where: { studioSessionId: session.id, role: ParticipantRole.HOST } })) > 0;
+  }
+
   /** Unscoped by account -- used by StudioSignalingGateway's host-disconnect
    * handling, which only ever has a sessionId (from the socket's own
    * connection state) and needs the LiveStream's accountId/status to decide

@@ -32,7 +32,7 @@ function runLength(s: StreamListItemType): string | null {
 // different link targets depending on status.
 export function StreamListItem({ stream }: { stream: StreamListItemType }) {
   const date = new Date(stream.startedAt ?? stream.scheduledAt ?? stream.createdAt);
-  const destinations = [...new Set(stream.destinationsSummary.map((d) => PLATFORM_LABELS[d.platform] ?? d.platform))].join(', ');
+  const destinations = stream.recordOnly ? 'Record only' : [...new Set(stream.destinationsSummary.map((d) => PLATFORM_LABELS[d.platform] ?? d.platform))].join(', ');
   const length = runLength(stream);
   const meta = [date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), length, destinations].filter(Boolean).join(' · ');
   const label = stream.cancelledAt ? 'Cancelled' : STATUS_LABELS[stream.status];

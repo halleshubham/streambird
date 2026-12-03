@@ -134,6 +134,7 @@ describe('StreamsService', () => {
           useValue: {
             assertCanStartStream: jest.fn(async () => undefined),
             assertDestinationCount: jest.fn(async () => undefined),
+            assertCanRecord: jest.fn(async () => undefined),
             recordStreamUsage: jest.fn(async () => undefined),
             getLimits: jest.fn(async () => ({ watermark: false })),
           },
@@ -744,6 +745,57 @@ describe('StreamsService', () => {
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ status: DestinationStatus.READY, platformBroadcastId: 'pre-bc', streamKey: 'pre-key' });
       });
+    });
+  });
+  describe('record only (no destinations)', () => {
+    it('creates a LIVE stream with no destinations, no relay input and no MediaMTX path, and starts the hours clock', async () => {
+      const { service, liveStreamRepo, mediaMtx, relay, studioSessions, accountsService } = await build([fakeProvider(Platform.YOUTUBE, 'succeed')]);
+      const createLive = jest.spyOn(relay, 'createLiveInput');
+      const stream: any = await service.create('acc_1', { title: ' Rehearsal ', recordOnly: true });
+      expect(stream).toMatchObject({ title: 'Rehearsal', status: StreamStatus.LIVE, recordOnly: true, destinations: [], studioSessionId: 'studio_session_1', orientation: 'landscape' });
+      expect(stream.startedAt).toBeInstanceOf(Date);
+      expect(stream.whipUrl ?? null).toBeNull();
+      expect(mediaMtx.registerForward).not.toHaveBeenCalled();
+      expect(createLive).not.toHaveBeenCalled();
+      expect(studioSessions.createForStream).toHaveBeenCalledTimes(1);
+      expect(accountsService.assertCanStartStream).toHaveBeenCalledWith('acc_1');
+      expect(accountsService.assertCanRecord).toHaveBeenCalledWith('acc_1');
+      expect(accountsService.assertDestinationCount).not.toHaveBeenCalled();
+      expect([...liveStreamRepo.rows.values()][0]).toMatchObject({ recordOnly: true });
+    });
+
+    it('refuses with the plan gate message and creates nothing when the plan cannot record', async () => {
+      const { service, liveStreamRepo, accountsService } = await build([]);
+      (accountsService.assertCanRecord as jest.Mock).mockRejectedValue(new ForbiddenException('Record only needs a plan with recording'));
+      await expect(service.create('acc_1', { title: 'x', recordOnly: true })).rejects.toBeInstanceOf(ForbiddenException);
+      expect(liveStreamRepo.rows.size).toBe(0);
+    });
+
+    it('still honours the hours limit', async () => {
+      const { service, liveStreamRepo, accountsService } = await build([]);
+      (accountsService.assertCanStartStream as jest.Mock).mockRejectedValue(new ForbiddenException('used all hours'));
+      await expect(service.create('acc_1', { title: 'x', recordOnly: true })).rejects.toThrow('used all hours');
+      expect(liveStreamRepo.rows.size).toBe(0);
+    });
+
+    it('refuses destinations (422), accepts an empty list, and takes the kit text with no destination', async () => {
+      const { service, kitText } = await build([fakeProvider(Platform.YOUTUBE, 'succeed')]);
+      await expect(service.create('acc_1', { title: 'x', recordOnly: true, destinationConnectionIds: ['c1'] })).rejects.toBeInstanceOf(UnprocessableEntityException);
+      kitText.mockResolvedValue({ title: 'Kit title', description: null, titleKit: { id: 'k', name: 'K' }, descriptionKit: null });
+      const stream: any = await service.create('acc_1', { recordOnly: true, destinationConnectionIds: [] });
+      expect(stream).toMatchObject({ title: 'Kit title', titleFromKit: true });
+      expect(kitText).toHaveBeenCalledWith('acc_1', [], undefined);
+    });
+
+    it('ends cleanly with nothing to tear down and records the hours', async () => {
+      const { service, liveStreamRepo, mediaMtx, accountsService } = await build([]);
+      const stream: any = await service.create('acc_1', { title: 'x', recordOnly: true });
+      stream.startedAt = new Date(Date.now() - 2 * 3_600_000);
+      const ended = await service.end(stream.id, 'acc_1');
+      expect(ended.status).toBe(StreamStatus.ENDED);
+      expect(mediaMtx.removeForward).not.toHaveBeenCalled();
+      expect(accountsService.recordStreamUsage).toHaveBeenCalledWith('acc_1', expect.closeTo(2, 1));
+      expect(liveStreamRepo.rows.get(stream.id)!.status).toBe(StreamStatus.ENDED);
     });
   });
 });

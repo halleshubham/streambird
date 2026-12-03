@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarClock, ChevronDown, Radio, Save } from 'lucide-react';
+import { CalendarClock, ChevronDown, Circle, Lock, Radio, Save } from 'lucide-react';
 import { listConnections } from '../api/connections';
 import { listBrandKits } from '../api/assets';
 import { getMyLimits } from '../api/plans';
@@ -39,7 +39,8 @@ export function CreateStreamPage() {
   const [visibility, setVisibility] = useState<'public' | 'unlisted' | 'private'>('public');
   const [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [mode, setMode] = useState<'now' | 'schedule'>(searchParams.get('mode') === 'schedule' ? 'schedule' : 'now'); // Home's Schedule card opens the Schedule tab
+  // Go live now, Schedule, or Record only (the studio with no destination: the recording is saved on this computer).
+  const [mode, setMode] = useState<'now' | 'schedule' | 'record'>(searchParams.get('mode') === 'schedule' ? 'schedule' : 'now'); // Home's Schedule card opens the Schedule tab
   const [whenLocal, setWhenLocal] = useState(() => toLocalInputValue(new Date(Date.now() + 60 * 60_000)));
   const [duration, setDuration] = useState(60);
   const [guestNotes, setGuestNotes] = useState('');
@@ -76,14 +77,17 @@ export function CreateStreamPage() {
     listPresets().then(setPresets).catch(() => {});
   }, []);
 
+  // Record only is the local recorder on its own, so it needs the plan's recording feature (the server enforces it too). Unknown limits = not blocked here.
+  const recordLocked = !!limits && !limits.canRecord;
   const maxQuality = limits?.maxResolution ?? 'hd';
   const qualityChoices = QUALITY_ORDER.filter((q) => QUALITY_ORDER.indexOf(q) <= QUALITY_ORDER.indexOf(maxQuality));
   const effectiveQuality = qualityChoices.includes(quality) ? quality : (qualityChoices[qualityChoices.length - 1] ?? 'hd');
   const tickerActive = tickerOn && tickerText.trim().length > 0;
-  // The brand kit thumbnail follows the kit chosen for the look (only when going live now): '' = automatic, 'none' = no kit.
-  const kitThumbnailChoice: string | null | undefined = mode === 'now' ? (kitChoice === 'none' ? null : kitChoice || undefined) : undefined;
+  // The brand kit thumbnail follows the kit chosen for the look (not for a scheduled stream): '' = automatic, 'none' = no kit.
+  const kitThumbnailChoice: string | null | undefined = mode !== 'schedule' ? (kitChoice === 'none' ? null : kitChoice || undefined) : undefined;
   // The brand kit's default title/description (the same kit choice and the same rule as the server: first destination, in the order picked, whose kit has one).
-  const kitText = useMemo(() => kitDefaultText([...selected], kits, kitThumbnailChoice), [selected, kits, kitThumbnailChoice]);
+  // Record only has no destination (the hidden selection is ignored), so its default text comes from the chosen or default kit only, like the server.
+  const kitText = useMemo(() => kitDefaultText(mode === 'record' ? [] : [...selected], kits, kitThumbnailChoice), [mode, selected, kits, kitThumbnailChoice]);
   // Prefill follows the kit only while the person has not typed: typing marks the field as theirs, emptying it hands it back.
   const titleTyped = useRef(false);
   const descriptionTyped = useRef(false);
@@ -95,7 +99,7 @@ export function CreateStreamPage() {
   }, [kitText.description]);
   const titleKitNote = kitText.titleKit && title.trim() === kitText.title ? kitText.titleKit.name : null;
   const descriptionKitNote = kitText.descriptionKit && description.trim() === kitText.description ? kitText.descriptionKit.name : null;
-  // Quality, kit and ticker are studio settings, so they only matter when going live now; a scheduled stream sets them when it starts.
+  // Quality, kit and ticker are studio settings, so they only matter when the studio opens now; a scheduled stream sets them when it starts.
   const summary =
     mode === 'schedule'
       ? `${visibility[0].toUpperCase()}${visibility.slice(1)}${orientation === 'portrait' ? ' · vertical' : ''}`
@@ -155,6 +159,29 @@ export function CreateStreamPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (mode === 'record') {
+      if (recordLocked) {
+        setError('Recording to your computer is on the Pro plan.');
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      setFailures([]);
+      try {
+        const stream = await createStream({
+          title: title.trim() || kitText.title || 'Untitled recording',
+          orientation,
+          recordOnly: true,
+          ...(kitThumbnailChoice !== undefined ? { thumbnailBrandKitId: kitThumbnailChoice } : {}),
+        });
+        seedStudioFromPreset(stream.id, currentConfig());
+        navigate(`/streams/${stream.id}/studio`);
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Failed to start the recording session.');
+        setBusy(false);
+      }
+      return;
+    }
     if (selected.size === 0) {
       setError('Pick at least one destination.');
       return;
@@ -268,15 +295,35 @@ export function CreateStreamPage() {
       <button type="button" role="tab" aria-selected={mode === 'schedule'} onClick={() => setMode('schedule')}>
         Schedule
       </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'record'}
+        aria-disabled={recordLocked || undefined}
+        disabled={recordLocked}
+        title={recordLocked ? 'Recording to your computer is on the Pro plan' : undefined}
+        onClick={() => setMode('record')}
+      >
+        {recordLocked && <Lock size={14} aria-hidden="true" style={{ marginRight: 6 }} />}Record only
+      </button>
     </div>
   );
+  // Why the Record only tab is greyed out, with the way to fix it (same wording and link as the studio's locked Record button).
+  const recordLockedNote = recordLocked ? (
+    <p className="ha-hint" data-testid="record-locked-note" style={{ marginTop: -12 }}>
+      Recording needs Pro. Record only saves the studio picture on your computer; it is on the Pro plan and above.{' '}
+      <Link to="/billing" className="chip-link chip-link--sm">See plans</Link>
+    </p>
+  ) : null;
 
-  if (connections !== null && connections.length === 0) {
+  // With no destination connected, Record only still works: it needs none.
+  if (connections !== null && connections.length === 0 && mode !== 'record') {
     return (
       <div className="ha-page ha-narrow">
         {header}
         <Card className="ha-form" style={{ padding: 32, gap: 28 }}>
           {tabs}
+          {recordLockedNote}
           <Input id="title" label="Title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What are you streaming?" counter={{ value: title.length, max: TITLE_MAX, testId: 'title-counter' }} />
           <div className="ha-empty-dest">
             <h3>Where should this stream go?</h3>
@@ -307,13 +354,14 @@ export function CreateStreamPage() {
     <div className="ha-page ha-narrow">
       {header}
       <p className="ha-sm ha-muted" style={{ marginTop: -16 }}>
-        <DocsLink page={mode === 'schedule' ? 'schedule-and-invite' : 'go-live'}>
-          {mode === 'schedule' ? 'How scheduling and guest invites work' : 'How to go live'}
+        <DocsLink page={mode === 'schedule' ? 'schedule-and-invite' : mode === 'record' ? 'record-only' : 'go-live'}>
+          {mode === 'schedule' ? 'How scheduling and guest invites work' : mode === 'record' ? 'How record only works' : 'How to go live'}
         </DocsLink>
       </p>
       <Card as="div" style={{ padding: 32 }}>
         <form onSubmit={handleSubmit} className="ha-form" style={{ gap: 28 }}>
           {tabs}
+          {recordLockedNote}
           <Input
             id="title"
             label="Title"
@@ -329,7 +377,13 @@ export function CreateStreamPage() {
             hint={titleKitNote ? <span data-testid="title-kit-note">From brand kit {titleKitNote}. Edit it to change it for this stream only.</span> : undefined}
           />
 
-          <fieldset className="ha-fieldset">
+          {mode === 'record' && (
+            <Notice tone="info" className="ha-notice--slim" testId="record-only-notice">
+              <strong>Nothing is published.</strong> You get the whole studio (camera, guests, layouts, your brand kit) and the recording is saved on this computer.
+            </Notice>
+          )}
+
+          <fieldset className="ha-fieldset" hidden={mode === 'record'}>
             <legend>Stream to</legend>
             {mode === 'schedule' && (
               <Notice tone="info" className="ha-notice--slim">
@@ -383,6 +437,7 @@ export function CreateStreamPage() {
               </span>
             </button>
             <div id="more-options-panel" className="ha-more-body" hidden={!moreOpen}>
+              {mode !== 'record' && (
               <TextArea
                 id="description"
                 label="Description"
@@ -396,7 +451,9 @@ export function CreateStreamPage() {
                 counter={{ value: description.length, max: DESCRIPTION_MAX, testId: 'description-counter' }}
                 hint={descriptionKitNote ? <span data-testid="description-kit-note">From brand kit {descriptionKitNote}. Edit it to change it for this stream only.</span> : undefined}
               />
+              )}
 
+              {mode !== 'record' && (
               <SelectField
                 id="visibility"
                 label="Visibility"
@@ -408,6 +465,7 @@ export function CreateStreamPage() {
                 <option value="unlisted">Unlisted</option>
                 <option value="private">Private</option>
               </SelectField>
+              )}
 
               <SelectField
                 id="orientation"
@@ -424,7 +482,7 @@ export function CreateStreamPage() {
                 <option value="portrait">Vertical (9:16) -- phones, YouTube Shorts live</option>
               </SelectField>
 
-              {mode === 'now' && (
+              {mode !== 'schedule' && (
                 <>
                   {kits.length > 0 && (
                     <SelectField
@@ -432,7 +490,7 @@ export function CreateStreamPage() {
                       label="Brand kit"
                       value={kitChoice}
                       onChange={(e) => setKitChoice(e.target.value)}
-                      hint={'"Default look" uses the kit of the channel or Page you stream to, else your account default.'}
+                      hint={mode === 'record' ? '"Default look" uses your account default kit.' : '"Default look" uses the kit of the channel or Page you stream to, else your account default.'}
                     >
                       <option value="">Default look</option>
                       <option value="none">No brand kit</option>
@@ -510,6 +568,7 @@ export function CreateStreamPage() {
                 </>
               )}
 
+              {mode !== 'record' && (
               <div>
                 <span className="ui-field-label" style={{ display: 'block', marginBottom: 8 }}>
                   Thumbnail (optional)
@@ -518,7 +577,9 @@ export function CreateStreamPage() {
                 <KitThumbnailNote connectionIds={[...selected]} choice={kitThumbnailChoice} replaced={!!thumbnail} />
                 <p className="ha-hint">JPG or PNG, up to 2 MB, 1280×720 (16:9) recommended. Sent to YouTube (needs a verified channel) and, best effort, to Facebook. Twitch doesn't take a thumbnail from here.</p>
               </div>
+              )}
 
+              {mode !== 'record' && (
               <div className="preset-save">
                 {presetNaming ? (
                   <div className="ha-row ha-row--wrap" style={{ alignItems: 'flex-end' }}>
@@ -565,6 +626,7 @@ export function CreateStreamPage() {
                   </p>
                 )}
               </div>
+              )}
             </div>
           </div>
 
@@ -582,12 +644,16 @@ export function CreateStreamPage() {
               <Button type="submit" size="lg" busy={busy} icon={<CalendarClock size={16} aria-hidden="true" />}>
                 Schedule stream
               </Button>
+            ) : mode === 'record' ? (
+              <Button type="submit" variant="live" busy={busy} block disabled={recordLocked} icon={<Circle size={18} aria-hidden="true" />}>
+                Start recording
+              </Button>
             ) : (
               <Button type="submit" variant="live" busy={busy} block icon={<Radio size={18} aria-hidden="true" />}>
                 Go live now
               </Button>
             )}
-            {mode === 'now' && <p className="ha-sm ha-muted" style={{ textAlign: 'center' }}>Opens the studio with your camera ready</p>}
+            {mode !== 'schedule' && <p className="ha-sm ha-muted" style={{ textAlign: 'center' }}>Opens the studio with your camera ready</p>}
           </div>
         </form>
       </Card>

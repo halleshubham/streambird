@@ -15,6 +15,8 @@ describe('StaleStreamReaperService', () => {
   let streamsService: { end: jest.Mock };
   let service: StaleStreamReaperService;
   let settings: Record<string, unknown>;
+  let hostJoined: Set<string>;
+  let studioSessions: { hostEverJoined: jest.Mock };
 
   const liveStream = (over: Record<string, unknown> = {}) => ({
     id: ID,
@@ -30,13 +32,16 @@ describe('StaleStreamReaperService', () => {
     stats = new Map();
     streams = [liveStream()];
     watching = new Set();
+    hostJoined = new Set();
     settings = { 'staleStreams.enabled': true, 'staleStreams.noPublisherMinutes': 30, 'staleStreams.frozenMinutes': 5, 'staleStreams.checkSeconds': 30 };
     mediaMtx = { listPathStats: jest.fn(async () => stats) };
     streamsService = { end: jest.fn(async () => undefined) };
-    const repo = { find: jest.fn(async () => streams) };
+    // Honours the `recordOnly` filter like the real query does.
+    studioSessions = { hostEverJoined: jest.fn(async (id: string) => hostJoined.has(id)) };
+    const repo = { find: jest.fn(async (o?: { where?: { recordOnly?: boolean } }) => streams.filter((s) => o?.where?.recordOnly === undefined || !!s.recordOnly === o.where.recordOnly)) };
     const config = { get: (k: string) => settings[k] };
     const glitch = { isWatching: (id: string) => watching.has(id) };
-    service = new StaleStreamReaperService(config as any, mediaMtx as any, streamsService as any, glitch as any, repo as any);
+    service = new StaleStreamReaperService(config as any, mediaMtx as any, streamsService as any, glitch as any, repo as any, studioSessions as any);
     jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
     jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
   });
@@ -153,6 +158,43 @@ describe('StaleStreamReaperService', () => {
       streams = [];
       await service.tick(T0 + 2000);
       expect((service as any).seen.size).toBe(0);
+    });
+  });
+  describe('a record-only stream (no destinations, no MediaMTX path)', () => {
+    const recordOnly = (over: Record<string, unknown> = {}) => liveStream({ whipUrl: null, recordOnly: true, ...over });
+
+    it('is ended, billing nothing, when the studio was never opened within the limit, even when MediaMTX cannot be read', async () => {
+      streams = [recordOnly()];
+      stats = null; // MediaMTX unreachable: the picture checks stand down, this one does not need it
+      await service.tick(T0 + 30 * MIN - 1);
+      expect(streamsService.end).not.toHaveBeenCalled();
+      await service.tick(T0 + 30 * MIN);
+      expect(streamsService.end).toHaveBeenCalledTimes(1);
+      const [id, account, opts] = streamsService.end.mock.calls[0];
+      expect([id, account]).toEqual([ID, 'acc_1']);
+      expect(opts.reason).toMatch(/studio was not opened within 30 minutes/);
+      expect(opts.usageUntil).toEqual(new Date(T0));
+    });
+
+    it('is left alone once the host studio has connected (the studio gateway owns a host that left)', async () => {
+      streams = [recordOnly()];
+      hostJoined.add(ID);
+      await service.tick(T0 + 5 * 60 * MIN);
+      expect(streamsService.end).not.toHaveBeenCalled();
+    });
+
+    it('only looks up the host once the stream is old enough', async () => {
+      streams = [recordOnly()];
+      await service.tick(T0 + 5 * MIN);
+      expect(studioSessions.hostEverJoined).not.toHaveBeenCalled();
+      await service.tick(T0 + 31 * MIN);
+      expect(studioSessions.hostEverJoined).toHaveBeenCalledWith(ID);
+    });
+
+    it('does not touch a normal stream through this rule', async () => {
+      stats = null;
+      await service.tick(T0 + 5 * 60 * MIN);
+      expect(streamsService.end).not.toHaveBeenCalled();
     });
   });
 });

@@ -184,9 +184,14 @@ export function StreamDetailPage() {
           <div className="ha-section-head" style={{ marginBottom: 0 }}>
             <h2 id="dest-title">Destinations</h2>
             <span className="ha-sm ha-muted">
-              {destinations.length} destination{destinations.length === 1 ? '' : 's'}
+              {stream.recordOnly ? 'Record only' : `${destinations.length} destination${destinations.length === 1 ? '' : 's'}`}
             </span>
           </div>
+          {stream.recordOnly && (
+            <p className="ha-sm ha-muted" data-testid="record-only-note" style={{ marginTop: 8 }}>
+              This is a record-only session: nothing is published anywhere. The recording is saved on the computer you use the studio on.
+            </p>
+          )}
           <ul className="ha-list" style={{ marginTop: 8 }}>
             {destinations.map((d) => {
               const connection = connectionById.get(d.platformConnectionId);
@@ -225,7 +230,7 @@ export function StreamDetailPage() {
           </ul>
         </Card>
 
-        {stream.status === 'live' && <LiveThumbnailPanel streamId={stream.id} connectionIds={stream.destinations.map((d) => d.platformConnectionId)} />}
+        {stream.status === 'live' && !stream.recordOnly && <LiveThumbnailPanel streamId={stream.id} connectionIds={stream.destinations.map((d) => d.platformConnectionId)} />}
       </div>
     </div>
   );

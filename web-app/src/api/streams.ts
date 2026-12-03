@@ -41,7 +41,10 @@ export function createStream(dto: {
   scheduledAt?: string;
   visibility?: 'public' | 'unlisted' | 'private';
   orientation?: 'landscape' | 'portrait';
-  destinationConnectionIds: string[];
+  /** Required unless `recordOnly` is true. */
+  destinationConnectionIds?: string[];
+  /** Record only: no destination, the studio records to this computer (needs a plan with recording; 403 otherwise). */
+  recordOnly?: boolean;
   /** Which brand kit a stream uses, for its thumbnail (when it has none of its own) and for a blank title/description: omitted = the destination's kit, else the account default; a kit id = that kit; null = none. */
   thumbnailBrandKitId?: string | null;
 }): Promise<Stream> {

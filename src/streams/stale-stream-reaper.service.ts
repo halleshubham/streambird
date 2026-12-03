@@ -7,6 +7,7 @@ import { StreamsService } from './streams.service';
 import { GlitchRecoveryService } from './glitch-recovery.service';
 import { LiveStream } from './entities/live-stream.entity';
 import { StreamStatus } from '../common/enums/stream-status.enum';
+import { StudioSessionsService } from '../studio/studio-sessions.service';
 
 /** What the reaper remembers per live stream (in memory; rebuilt after a restart). */
 interface Seen {
@@ -28,6 +29,10 @@ interface Seen {
  *  2. FROZEN: a publisher is connected but its inbound byte counter has not moved for STALE_STREAM_FROZEN_MINUTES
  *     (the encoder stalled; viewers see nothing). Billed up to the last time data moved.
  *
+ * Record-only streams (no destinations, no MediaMTX path) have no picture to watch; the one thing that can go wrong is a
+ * studio nobody ever opened. Such a stream is ended (and billed nothing) after the same STALE_STREAM_NO_PUBLISHER_MINUTES
+ * when the host's studio never connected. One whose host connected and left is ended by the studio gateway's own timer.
+ *
  * A publisher that was seen and then vanished is NOT handled here: GlitchRecoveryService shows the slate and ends
  * the stream after its own window. Streams without a MediaMTX path (OBS to a relay) and a MediaMTX that cannot be
  * reached are never touched. State is in memory (single backend process, see CLAUDE.md rule 9).
@@ -47,6 +52,7 @@ export class StaleStreamReaperService implements OnModuleInit, OnModuleDestroy {
     private readonly glitchRecovery: GlitchRecoveryService,
     @InjectRepository(LiveStream)
     private readonly liveStreams: Repository<LiveStream>,
+    private readonly studioSessions: StudioSessionsService,
   ) {}
 
   private get settings() {
@@ -74,6 +80,7 @@ export class StaleStreamReaperService implements OnModuleInit, OnModuleDestroy {
     this.ticking = true;
     try {
       const { noPublisherMs, frozenMs } = this.settings;
+      await this.reapAbandonedRecordOnly(now, noPublisherMs);
       const stats = await this.mediaMtx.listPathStats();
       if (!stats) return; // can't see MediaMTX: never act on a monitoring blip
 
@@ -126,6 +133,26 @@ export class StaleStreamReaperService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`Stale-stream check failed: ${(err as Error).message}`);
     } finally {
       this.ticking = false;
+    }
+  }
+
+  /** Independent of MediaMTX: a record-only stream whose studio was never opened is over, and costs the host nothing. */
+  private async reapAbandonedRecordOnly(now: number, noPublisherMs: number): Promise<void> {
+    if (noPublisherMs <= 0) return;
+    try {
+      const candidates = await this.liveStreams.find({ where: { status: StreamStatus.LIVE, recordOnly: true } });
+      for (const stream of candidates) {
+        const wentLiveAt = (stream.startedAt ?? stream.createdAt)?.getTime?.() ?? now;
+        if (now - wentLiveAt < noPublisherMs) continue;
+        if (await this.studioSessions.hostEverJoined(stream.id)) continue;
+        await this.endStream(
+          stream,
+          `Ended automatically: the studio was not opened within ${Math.round(noPublisherMs / 60_000)} minutes of starting.`,
+          new Date(wentLiveAt),
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Record-only check failed: ${(err as Error).message}`);
     }
   }
 
