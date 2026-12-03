@@ -731,4 +731,42 @@ describeE2E('migrations: applying 0012+ on top of existing data', () => {
       await a2.end();
     }
   });
+  it('0038 adds live_streams.record_only (false for every existing stream), keeps old-release inserts working, and is re-runnable', async () => {
+    const live = `sb_mig_${Date.now()}_rec`;
+    const a = new PgClient({ connectionString: adminUrl });
+    await a.connect();
+    await a.query(`CREATE DATABASE ${live}`);
+    await a.end();
+    try {
+      const url = urlFor(live);
+      await runMigrations(url, { upTo: '0037', quiet: true });
+      const db = new PgClient({ connectionString: url });
+      await db.connect();
+      // Production before 0038: a finished stream and a live one.
+      const acct = (await db.query(`INSERT INTO accounts (name, api_key_hash, current_tier, included_hours_per_month) VALUES ('rec-acct', 'hrec', 'pro', 30) RETURNING id`)).rows[0].id;
+      await db.query(`INSERT INTO live_streams (account_id, title, status) VALUES ($1, 'old ended', 'ended'), ($1, 'old live', 'live')`, [acct]);
+      await expect(db.query(`SELECT record_only FROM live_streams`)).rejects.toThrow(); // column not there yet
+
+      await runMigrations(url, { quiet: true });
+      await runMigrations(url, { quiet: true }); // no-op
+      await db.query(`DELETE FROM schema_migrations WHERE filename LIKE '0038%'`);
+      await runMigrations(url, { quiet: true }); // forced re-apply stays fine
+
+      // Every existing stream is an ordinary one.
+      const rows = (await db.query(`SELECT title, status, record_only FROM live_streams ORDER BY title`)).rows;
+      expect(rows).toEqual([
+        { title: 'old ended', status: 'ended', record_only: false },
+        { title: 'old live', status: 'live', record_only: false },
+      ]);
+      // The previous release's insert (no record_only column) still works and lands as false.
+      await db.query(`INSERT INTO live_streams (account_id, title, status) VALUES ($1, 'old release', 'scheduled')`, [acct]);
+      expect((await db.query(`SELECT record_only FROM live_streams WHERE title = 'old release'`)).rows[0].record_only).toBe(false);
+      await db.end();
+    } finally {
+      const a2 = new PgClient({ connectionString: adminUrl });
+      await a2.connect();
+      await a2.query(`DROP DATABASE IF EXISTS ${live}`);
+      await a2.end();
+    }
+  });
 });

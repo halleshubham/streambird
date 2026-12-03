@@ -171,6 +171,7 @@ function HostStudio() {
     lastInvite,
     maxGuests,
     liveSince,
+    recordOnly,
     streamEnded,
     lastRecording,
     qr,
@@ -662,7 +663,7 @@ function HostStudio() {
         </h1>
         {isLive && (
           <span className="studio-live-pill">
-            <span className="studio-live-dot" aria-hidden="true" /> On air
+            <span className="studio-live-dot" aria-hidden="true" /> {recordOnly ? 'Recording' : 'On air'}
           </span>
         )}
         <DocsLink page="host-studio" className="studio-docs-link">Studio guide</DocsLink>
@@ -675,7 +676,7 @@ function HostStudio() {
         {isPhone && (
           <div className="studio-topbar-group studio-topbar-extras">
             {layoutToggle}
-            {recordControl}
+            {!recordOnly && recordControl}
             {devicesControl}
           </div>
         )}
@@ -714,6 +715,15 @@ function HostStudio() {
           <button type="button" className="link-button link-button--inline" onClick={() => setTourOpen(true)}>
             Show me around
           </button>
+        </div>
+      )}
+
+      {stream.status === 'live' && recordOnly && !isLive && !streamEnded && (
+        <div className="panel studio-preview-banner" role="status" data-testid="record-only-banner">
+          <Circle size={18} className="studio-preview-icon" aria-hidden="true" />
+          <span>
+            <strong>Record only: nothing is published.</strong> Press <strong>Record</strong> in the bar below when you are ready. The file is saved on this computer.
+          </span>
         </div>
       )}
 
@@ -802,7 +812,9 @@ function HostStudio() {
         <div className="panel studio-resume-banner" role="status">
           <span>
             {isLive
-              ? 'Your browser is blocking audio — viewers can’t hear you yet.'
+              ? recordOnly
+                ? 'Your browser is blocking audio — your recording has no sound yet.'
+                : 'Your browser is blocking audio — viewers can’t hear you yet.'
               : 'Your stream is still live, and viewers are seeing a “technical difficulties” screen. Resume to get back on air.'}
           </span>
           <button type="button" className="icon-btn icon-btn--accent" onClick={() => void actions.resumeLive()}>
@@ -824,7 +836,8 @@ function HostStudio() {
               <StageBadges
                 isLive={isLive}
                 liveSince={liveSince}
-                viewers={totalViewers(destinations)}
+                viewers={recordOnly ? null : totalViewers(destinations)}
+                recordOnly={recordOnly}
                 sent={sendQuality ? { width: sendQuality.width, height: sendQuality.height } : null}
                 canvas={canvasSize}
                 limited={sendQuality?.state === 'limited'}
@@ -1358,7 +1371,7 @@ function HostStudio() {
         >
           {screenSharing ? <MonitorOff size={20} /> : <MonitorUp size={20} />} <span className="dock-label">{screenSharing ? 'Stop' : 'Share'}</span>
         </button>
-        {!isPhone && recordControl}
+        {!isPhone && !recordOnly && recordControl}
         {!isPhone && layoutToggle}
         <button
           type="button"
@@ -1371,15 +1384,30 @@ function HostStudio() {
         >
           <SlidersHorizontal size={20} /> <span className="dock-label">Customize</span>
         </button>
-        <button
-          type="button"
-          data-tour="golive"
-          className={`go-live-button go-live-button--dock${isLive ? ' go-live-button--live' : ' go-live-button--hint'}`}
-          onClick={() => void actions.goLive()}
-          disabled={!stream.whipUrl || isLive}
-        >
-          <Radio size={18} /> {isLive ? 'Live' : 'Go live'}
-        </button>
+        {recordOnly ? (
+          // Record only: the big button is the recorder itself (no publish URL exists), and it can be stopped and started again for another file.
+          <button
+            type="button"
+            data-tour="golive"
+            className={`go-live-button go-live-button--dock${isLive ? ' go-live-button--live' : ' go-live-button--hint'}`}
+            aria-label={isLive ? 'Stop recording' : 'Start recording'}
+            title={isLive ? 'Stop and save the recording' : 'Start recording to this computer'}
+            onClick={() => void (isLive ? actions.stopRecording() : actions.startRecording())}
+            disabled={ending}
+          >
+            {isLive ? <Square size={16} /> : <Circle size={16} />} {isLive ? 'Stop' : 'Record'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-tour="golive"
+            className={`go-live-button go-live-button--dock${isLive ? ' go-live-button--live' : ' go-live-button--hint'}`}
+            onClick={() => void actions.goLive()}
+            disabled={!stream.whipUrl || isLive}
+          >
+            <Radio size={18} /> {isLive ? 'Live' : 'Go live'}
+          </button>
+        )}
         <button
           type="button"
           className="dock-btn dock-btn--end"
@@ -1387,10 +1415,12 @@ function HostStudio() {
           title="End the stream for everyone"
           onClick={() => {
             void confirm({
-              title: 'End the stream for everyone?',
-              body: 'The broadcast stops on every destination and viewers see it end. This cannot be undone.',
+              title: recordOnly ? 'End the recording session?' : 'End the stream for everyone?',
+              body: recordOnly
+                ? 'Any recording in progress is finished and saved, and your guests are disconnected. This cannot be undone.'
+                : 'The broadcast stops on every destination and viewers see it end. This cannot be undone.',
               confirmLabel: 'End stream',
-              cancelLabel: 'Keep streaming',
+              cancelLabel: recordOnly ? 'Keep recording' : 'Keep streaming',
               destructive: true,
             }).then((ok) => {
               if (ok) void actions.endStream();
@@ -1403,6 +1433,7 @@ function HostStudio() {
       </div>
       {streamEnded && (
         <EndScreen
+          recordOnly={recordOnly}
           recording={lastRecording}
           destinations={destinations.flatMap((d) => {
             const c = connectionById.get(d.platformConnectionId);

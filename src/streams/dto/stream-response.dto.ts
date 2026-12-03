@@ -18,6 +18,8 @@ export class StreamResponseDto {
   @Expose() description!: string | null;
   @Expose() scheduledAt!: Date | null;
   @Expose() isScheduledEvent!: boolean;
+  /** Record only: no destinations, nothing is published (the studio records to the host's computer). False for every other stream. */
+  @Expose() recordOnly!: boolean;
   @Expose() timezone!: string | null;
   @Expose() expectedDurationMinutes!: number | null;
   @Expose() cancelledAt!: Date | null;

@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsISO8601,
   IsOptional,
@@ -52,10 +53,21 @@ export class CreateStreamDto {
   @IsUUID()
   thumbnailBrandKitId?: string | null;
 
+  /**
+   * Record only: open the studio and record to the host's own computer, with no platform destination (needs a plan with
+   * recording). Optional; omitted/false = the usual go live, byte for byte. With true, `destinationConnectionIds` may be
+   * omitted or empty (any destination is refused with 422).
+   */
+  @IsOptional()
+  @IsBoolean()
+  recordOnly?: boolean;
+
+  /** Required (min 1) unless `recordOnly` is true. */
+  @ValidateIf((o: CreateStreamDto) => o.recordOnly !== true)
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(50) // matches Cloudflare's per-live-input output ceiling
   @IsUUID('4', { each: true })
   @Type(() => String)
-  destinationConnectionIds!: string[];
+  destinationConnectionIds?: string[];
 }

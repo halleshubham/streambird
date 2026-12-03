@@ -18,7 +18,7 @@ function plan(over: Partial<Plan>): Plan {
 const SEED: Plan[] = [
   plan({}),
   plan({ key: 'starter', name: 'Starter', includedHoursPerMonth: '20', maxDestinations: 2, priceInr: 999, sortOrder: 20 }),
-  plan({ key: 'pro', name: 'Pro', priceInr: 1999, sortOrder: 30, includedHoursPerMonth: '30', graceMultiplier: '1.2', maxDestinations: 4, maxGuests: 6 }),
+  plan({ key: 'pro', name: 'Pro', priceInr: 1999, sortOrder: 30, includedHoursPerMonth: '30', graceMultiplier: '1.2', maxDestinations: 4, maxGuests: 6, canRecord: true }),
   plan({ key: 'unlimited', name: 'Unlimited', includedHoursPerMonth: null, graceMultiplier: '1', maxDestinations: 6, maxGuests: 10 }),
   plan({ key: 'day_pass', name: 'Day Pass', kind: 'day_pass', includedHoursPerMonth: null, maxDestinations: 4, maxGuests: 10, maxResolution: 'hd', maxSessionHours: '12', validityHours: 24 }),
 ];
@@ -154,6 +154,14 @@ describe('AccountsService', () => {
       (repo.findOne as jest.Mock).mockResolvedValue(fakeAccount());
       await expect(service.assertDestinationCount('acc_1', 1)).resolves.toBeUndefined();
       await expect(service.assertDestinationCount('acc_1', 2)).rejects.toThrow(/Free plan allows up to 1 destination/);
+    });
+
+    it('assertCanRecord (record-only streams) refuses a plan without recording and allows one with it', async () => {
+      (repo.findOne as jest.Mock).mockResolvedValue(fakeAccount());
+      await expect(service.assertCanRecord('acc_1')).rejects.toThrow(/Record only needs a plan with recording.*Free plan does not include it/);
+      await expect(service.assertCanRecord('acc_1')).rejects.toBeInstanceOf(ForbiddenException);
+      (repo.findOne as jest.Mock).mockResolvedValue(fakeAccount({ planKey: 'pro' }));
+      await expect(service.assertCanRecord('acc_1')).resolves.toBeUndefined();
     });
 
     it('destination refusal points to the next plan up, computed from the plans table', async () => {

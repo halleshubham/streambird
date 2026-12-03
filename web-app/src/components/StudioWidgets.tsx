@@ -19,7 +19,10 @@ export function StageBadges({
   sent,
   canvas,
   limited,
+  recordOnly = false,
 }: {
+  /** Record only: the badge says REC and there are no viewers. */
+  recordOnly?: boolean;
   isLive: boolean;
   liveSince: number | null;
   viewers: number | null;
@@ -38,9 +41,9 @@ export function StageBadges({
   return (
     <div className="studio-stage-badges">
       {isLive && (
-        <div className="stage-badge stage-badge--live" role="status" aria-live="off" data-testid="live-badge">
+        <div className="stage-badge stage-badge--live" role="status" aria-live="off" data-testid={recordOnly ? 'rec-badge' : 'live-badge'}>
           <span className="stage-badge-dot" aria-hidden="true" />
-          <span className="stage-badge-word">LIVE</span>
+          <span className="stage-badge-word">{recordOnly ? 'REC' : 'LIVE'}</span>
           <span data-testid="live-timer">{liveSince ? liveTimerText(liveSince, now) : '00:00'}</span>
           {viewers !== null && (
             <span className="stage-badge-viewers" data-testid="live-viewers" title={`${viewers} watching`} aria-label={`${viewers} ${viewers === 1 ? 'viewer' : 'viewers'}`}>
@@ -221,7 +224,10 @@ export interface EndedDestination {
 export function EndScreen({
   destinations,
   recording,
+  recordOnly = false,
 }: {
+  /** Record only: nothing was published, so the screen is about the recording. */
+  recordOnly?: boolean;
   destinations: EndedDestination[];
   recording: { fileName: string; savedToDisk: boolean; blob: Blob | null } | null;
 }) {
@@ -239,8 +245,14 @@ export function EndScreen({
   return (
     <div className="studio-ended" role="status" data-testid="stream-ended">
       <div className="studio-ended-card">
-        <h2>This stream has ended</h2>
-        <p>Your broadcast has stopped on every destination.</p>
+        <h2>{recordOnly ? 'Your recording session has ended' : 'This stream has ended'}</h2>
+        <p>
+          {recordOnly
+            ? recording
+              ? 'Nothing was published. Your recording is below.'
+              : 'Nothing was published, and no recording was made this time.'
+            : 'Your broadcast has stopped on every destination.'}
+        </p>
         {destinations.length > 0 && (
           <ul className="studio-ended-links" aria-label="Watch the recording on your destinations" data-testid="ended-watch-links">
             {destinations.map((d) => (

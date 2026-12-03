@@ -145,6 +145,20 @@ export class AccountsService {
     }
   }
 
+  /**
+   * Record only (a studio session with no platform destination) is the local recorder on its own, so it needs the
+   * same plan feature as the studio's Record button (`canRecord`: Pro and up, or a Day Pass). Without this a Free
+   * account could use the studio as a free recorder. 403, like the other plan gates.
+   */
+  async assertCanRecord(accountId: string): Promise<void> {
+    const limits = await this.getLimits(accountId);
+    if (!limits.canRecord) {
+      throw new ForbiddenException(
+        `Record only needs a plan with recording to your computer, and your ${limits.planName} plan does not include it. Upgrade your plan or get a Day Pass: see Billing.`,
+      );
+    }
+  }
+
   /** Refuses a stream that targets more destinations than the plan allows. */
   async assertDestinationCount(accountId: string, count: number): Promise<void> {
     const limits = await this.getLimits(accountId);

@@ -169,6 +169,8 @@ export interface Stream {
   description: string | null;
   scheduledAt: string | null;
   isScheduledEvent: boolean;
+  /** Record only: no destinations, nothing is published; the studio records to the host's computer. Absent on an older server. */
+  recordOnly?: boolean;
   timezone: string | null;
   expectedDurationMinutes: number | null;
   cancelledAt: string | null;
@@ -289,6 +291,8 @@ export interface StreamListItem {
   endedAt: string | null;
   cancelledAt: string | null;
   isScheduledEvent: boolean;
+  /** Record only stream (no destinations). Absent on an older server. */
+  recordOnly?: boolean;
   /** Upcoming view only. */
   guestCount?: number;
   createdAt: string;

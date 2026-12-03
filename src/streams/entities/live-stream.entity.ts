@@ -56,6 +56,10 @@ export class LiveStream {
   @Column({ default: false })
   isScheduledEvent!: boolean;
 
+  /** Record only (migration 0038): the studio is used to record to the host's own computer; no destinations, no WHIP/MediaMTX path, nothing published. */
+  @Column({ default: false })
+  recordOnly!: boolean;
+
   /** IANA timezone the host scheduled in -- only used to render the start time in invites; scheduledAt itself is an absolute instant. */
   @Column({ type: 'text', nullable: true })
   timezone!: string | null;

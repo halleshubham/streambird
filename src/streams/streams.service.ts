@@ -110,21 +110,24 @@ export class StreamsService {
     // reach the point of creating a LiveStream row or touching a
     // provider's API. Never blocks a stream that's already running (see
     // AccountsService.assertCanStartStream's docstring).
+    if (dto.recordOnly === true) return this.createRecordOnly(accountId, dto, opts);
+
+    const destinationIds = dto.destinationConnectionIds ?? [];
     await this.accountsService.assertCanStartStream(accountId);
-    await this.accountsService.assertDestinationCount(accountId, new Set(dto.destinationConnectionIds).size);
+    await this.accountsService.assertDestinationCount(accountId, new Set(destinationIds).size);
 
     const connections = await this.platformConnections.find({
-      where: { id: In(dto.destinationConnectionIds), accountId },
+      where: { id: In(destinationIds), accountId },
     });
 
-    if (connections.length !== dto.destinationConnectionIds.length) {
+    if (connections.length !== destinationIds.length) {
       throw new UnprocessableEntityException(
         'One or more destinationConnectionIds do not belong to this account',
       );
     }
 
     // In request order: the first destination whose kit has a default title/description supplies it (resolveText).
-    const ordered = dto.destinationConnectionIds.map((id) => connections.find((c) => c.id === id)!);
+    const ordered = destinationIds.map((id) => connections.find((c) => c.id === id)!);
     const text = await this.resolveText(accountId, dto, ordered, dto.thumbnailBrandKitId, opts);
 
     const stream = this.liveStreams.create({
@@ -163,6 +166,44 @@ export class StreamsService {
       descriptionKit: text.descriptionKit,
     });
     return started;
+  }
+
+  /**
+   * Record only: a stream with no destination, no relay input and no MediaMTX path. The studio composes and records on
+   * the host's own computer; nothing leaves it. It goes LIVE at once (the same "studio open, press the big button"
+   * state a go-live-now stream is in) so the end/usage/session-limit/host-gone logic is exactly the normal one, and
+   * the hours are counted like any studio session. `whipUrl` stays null, which is also what keeps the stale-stream
+   * reaper's picture checks and the glitch slate away from it (see StaleStreamReaperService for the abandoned case).
+   */
+  private async createRecordOnly(accountId: string, dto: CreateStreamDto, opts: { fallbackTitle?: string }): Promise<LiveStream> {
+    if (dto.destinationConnectionIds !== undefined && !(Array.isArray(dto.destinationConnectionIds) && dto.destinationConnectionIds.length === 0)) {
+      throw new UnprocessableEntityException('A record-only stream has no destinations: leave destinationConnectionIds out.');
+    }
+    await this.accountsService.assertCanStartStream(accountId);
+    await this.accountsService.assertCanRecord(accountId);
+
+    const text = await this.resolveText(accountId, dto, [], dto.thumbnailBrandKitId, opts);
+    const stream = this.liveStreams.create({
+      accountId,
+      title: text.title,
+      description: text.description,
+      visibility: null,
+      orientation: dto.orientation ?? 'landscape',
+      status: StreamStatus.LIVE,
+      startedAt: new Date(),
+      recordOnly: true,
+    });
+    await this.liveStreams.save(stream);
+    await this.studioSessions.createForStream(stream);
+
+    const created = await this.findByIdOrThrow(stream.id, accountId);
+    Object.assign(created, {
+      titleFromKit: !!text.titleKit,
+      descriptionFromKit: !!text.descriptionKit,
+      titleKit: text.titleKit,
+      descriptionKit: text.descriptionKit,
+    });
+    return created;
   }
 
   /**

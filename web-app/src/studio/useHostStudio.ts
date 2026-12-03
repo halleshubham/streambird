@@ -3510,10 +3510,12 @@ export function useHostStudio(streamId: string | undefined) {
     if (ctx && ctx.state !== 'running') await ctx.resume().catch(() => {});
     setAudioBlocked(ctx ? ctx.state !== 'running' : false);
 
+    // Record only has nothing to re-publish: the camera and the audio context are all there is to bring back.
+    if (stream?.recordOnly) return;
     if (!whipPcRef.current || whipPcRef.current.connectionState === 'failed' || whipPcRef.current.connectionState === 'closed') {
       await goLive({ announce: false });
     }
-  }, [startCamera, goLive]);
+  }, [startCamera, goLive, stream?.recordOnly]);
 
   // Track the audio context's state so the page can offer a one-click fix
   // if the browser kept it suspended (autoplay policy).
@@ -3687,6 +3689,8 @@ export function useHostStudio(streamId: string | undefined) {
   };
   const setQrShownAndRef = (on: boolean) => setQrShown(on);
 
+  // Record only: nothing is published, so "on air" is simply "the recorder is running" (and the timer counts from its start).
+  const recordOnly = !!stream?.recordOnly;
   return {
     canvasRef,
     loading,
@@ -3697,7 +3701,8 @@ export function useHostStudio(streamId: string | undefined) {
     inviteMessage,
     lastInvite,
     maxGuests,
-    liveSince,
+    liveSince: recordOnly ? recordingSince : liveSince,
+    recordOnly,
     streamEnded,
     lastRecording,
     qr,
@@ -3741,7 +3746,7 @@ export function useHostStudio(streamId: string | undefined) {
     cameraId,
     micId,
     switchingDevice,
-    isLive,
+    isLive: recordOnly ? recordingSince !== null : isLive,
     goLiveNotice,
     ending,
     screenSharing,
