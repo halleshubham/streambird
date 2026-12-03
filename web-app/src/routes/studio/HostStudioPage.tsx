@@ -230,6 +230,8 @@ function HostStudio() {
     startingScheduled,
     actions,
   } = useHostStudio(streamId);
+  // "On air": live for a normal stream; for record only (nothing is published) it is simply the recorder running.
+  const onAir = recordOnly ? recordingSince !== null : isLive;
   // Some destinations could not be set up while others went live: a non-blocking warning with the reasons (dismissible).
   const [failureWarnDismissed, setFailureWarnDismissed] = useState(false);
   const failedDestinations = destinations.flatMap((d) => {
@@ -564,12 +566,12 @@ function HostStudio() {
   );
   const selectControls = (
         <div className="studio-topbar-group studio-topbar-selects">
-          <label className="studio-resolution-select" title={isLive ? 'Locked while live -- end the stream to change it' : 'Stream quality'}>
+          <label className="studio-resolution-select" title={onAir ? (recordOnly ? 'Locked while recording' : 'Locked while live -- end the stream to change it') : 'Stream quality'}>
             <Gauge size={16} />
             <select
               aria-label="Stream quality"
               value={resolution}
-              disabled={isLive || recordingSince !== null}
+              disabled={onAir || recordingSince !== null}
               onChange={(e) => actions.setResolution(e.target.value as StreamResolution)}
             >
               {Object.entries(RESOLUTIONS)
@@ -654,14 +656,14 @@ function HostStudio() {
   }
 
   return (
-    <div className={`studio-page studio-shell${customizeOpen ? ' studio-shell--drawer' : ''}${isLive ? ' studio-shell--live' : ''}`}>
+    <div className={`studio-page studio-shell${customizeOpen ? ' studio-shell--drawer' : ''}${onAir ? ' studio-shell--live' : ''}`}>
       <div className="studio-topbar" role="toolbar" aria-label="Studio controls">
         <h1 className="studio-brand">
           <img src="/logo-256.png" alt="" className="brand-logo" />
           <span className="ui-sr-only">StreamBird studio host</span>
           <span className="studio-title">{stream.title}</span>
         </h1>
-        {isLive && (
+        {onAir && (
           <span className="studio-live-pill">
             <span className="studio-live-dot" aria-hidden="true" /> {recordOnly ? 'Recording' : 'On air'}
           </span>
@@ -718,7 +720,7 @@ function HostStudio() {
         </div>
       )}
 
-      {stream.status === 'live' && recordOnly && !isLive && !streamEnded && (
+      {stream.status === 'live' && recordOnly && !onAir && !streamEnded && (
         <div className="panel studio-preview-banner" role="status" data-testid="record-only-banner">
           <Circle size={18} className="studio-preview-icon" aria-hidden="true" />
           <span>
@@ -808,17 +810,18 @@ function HostStudio() {
         </div>
       )}
 
-      {((resumeAttempted && !isLive) || (isLive && audioBlocked)) && (
-        <div className="panel studio-resume-banner" role="status">
+      {/* Record only has no viewers and no slate to resume: only the blocked-audio warning applies, as soon as the studio is open. */}
+      {(recordOnly ? audioBlocked : (resumeAttempted && !isLive) || (isLive && audioBlocked)) && (
+        <div className="panel studio-resume-banner" role="status" data-testid={recordOnly ? 'record-audio-blocked' : undefined}>
           <span>
-            {isLive
-              ? recordOnly
-                ? 'Your browser is blocking audio — your recording has no sound yet.'
-                : 'Your browser is blocking audio — viewers can’t hear you yet.'
-              : 'Your stream is still live, and viewers are seeing a “technical difficulties” screen. Resume to get back on air.'}
+            {recordOnly
+              ? 'Your browser is blocking audio — a recording would have no sound yet.'
+              : isLive
+                ? 'Your browser is blocking audio — viewers can’t hear you yet.'
+                : 'Your stream is still live, and viewers are seeing a “technical difficulties” screen. Resume to get back on air.'}
           </span>
           <button type="button" className="icon-btn icon-btn--accent" onClick={() => void actions.resumeLive()}>
-            {isLive ? 'Enable audio' : 'Resume stream'}
+            {recordOnly || isLive ? 'Enable audio' : 'Resume stream'}
           </button>
         </div>
       )}
@@ -834,7 +837,7 @@ function HostStudio() {
                 className={`studio-canvas${orientation === 'portrait' ? ' studio-canvas--portrait' : ''}`}
               />
               <StageBadges
-                isLive={isLive}
+                isLive={onAir}
                 liveSince={liveSince}
                 viewers={recordOnly ? null : totalViewers(destinations)}
                 recordOnly={recordOnly}
@@ -1389,13 +1392,13 @@ function HostStudio() {
           <button
             type="button"
             data-tour="golive"
-            className={`go-live-button go-live-button--dock${isLive ? ' go-live-button--live' : ' go-live-button--hint'}`}
-            aria-label={isLive ? 'Stop recording' : 'Start recording'}
-            title={isLive ? 'Stop and save the recording' : 'Start recording to this computer'}
-            onClick={() => void (isLive ? actions.stopRecording() : actions.startRecording())}
+            className={`go-live-button go-live-button--dock${onAir ? ' go-live-button--live' : ' go-live-button--hint'}`}
+            aria-label={onAir ? 'Stop recording' : 'Start recording'}
+            title={onAir ? 'Stop and save the recording' : 'Start recording to this computer'}
+            onClick={() => void (onAir ? actions.stopRecording() : actions.startRecording())}
             disabled={ending}
           >
-            {isLive ? <Square size={16} /> : <Circle size={16} />} {isLive ? 'Stop' : 'Record'}
+            {onAir ? <Square size={16} /> : <Circle size={16} />} {onAir ? 'Stop' : 'Record'}
           </button>
         ) : (
           <button

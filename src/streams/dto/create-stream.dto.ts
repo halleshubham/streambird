@@ -56,7 +56,9 @@ export class CreateStreamDto {
   /**
    * Record only: open the studio and record to the host's own computer, with no platform destination (needs a plan with
    * recording). Optional; omitted/false = the usual go live, byte for byte. With true, `destinationConnectionIds` may be
-   * omitted or empty (any destination is refused with 422).
+   * omitted or empty (any destination is refused with 422). Fields that mean nothing without a platform (`description`,
+   * `visibility`, `scheduledAt`) are accepted and ignored, not rejected, so the request stays additive; `title`, `orientation`
+   * and `thumbnailBrandKitId` (which kit supplies a blank title) still apply.
    */
   @IsOptional()
   @IsBoolean()

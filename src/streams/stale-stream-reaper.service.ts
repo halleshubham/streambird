@@ -141,7 +141,7 @@ export class StaleStreamReaperService implements OnModuleInit, OnModuleDestroy {
     if (noPublisherMs <= 0) return;
     try {
       const candidates = await this.liveStreams.find({ where: { status: StreamStatus.LIVE, recordOnly: true } });
-      for (const stream of candidates.filter((c) => c.recordOnly)) {
+      for (const stream of candidates) {
         const wentLiveAt = (stream.startedAt ?? stream.createdAt)?.getTime?.() ?? now;
         if (now - wentLiveAt < noPublisherMs) continue;
         if (await this.studioSessions.hostEverJoined(stream.id)) continue;

@@ -205,5 +205,94 @@ test.describe('Record only: the studio', () => {
     await expect(page.getByRole('button', { name: 'Record to this computer', exact: true })).toBeVisible();
     await expect(page.getByTestId('record-only-banner')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start recording' })).toHaveCount(0);
+    // The leave guard is still only for a stream that is really on air.
+    const prevented = await page.evaluate(() => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(prevented).toBe(false);
+  });
+  test('no viewer wording ever: a stale "was live" flag does not show the slate banner, and the studio-open leave guard applies before Record is pressed', async ({ page, context }) => {
+    const { email, api } = await signIn(context);
+    await setPlan(email, 'pro');
+    const stream = await (await api.post(`${APP}/api/streams`, { data: { title: 'Guard', recordOnly: true }, headers: apiHeaders })).json();
+    // The flag a normal stream leaves behind after going live (it is what triggers the "resume the slate" banner there).
+    await page.addInitScript((id) => {
+      localStorage.setItem(`streambird:studio:${id}:v1`, JSON.stringify({ wentLive: true, liveSince: Date.now() - 60_000 }));
+    }, stream.id);
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/streams/${stream.id}/studio`);
+    await expect(page.getByTestId('record-only-banner')).toBeVisible();
+    await expect(page.locator('.studio-resume-banner')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Resume stream' })).toHaveCount(0);
+    // Not recording yet, but the session is open (hours run, guests can be in the room): leaving asks to confirm.
+    const prevented = await page.evaluate(() => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(prevented).toBe(true);
+  });
+
+  test('a blocked audio context warns as soon as the studio is open (not only while recording), in record-only wording', async ({ page, context }) => {
+    const { email, api } = await signIn(context);
+    await setPlan(email, 'pro');
+    const stream = await (await api.post(`${APP}/api/streams`, { data: { title: 'Audio', recordOnly: true }, headers: apiHeaders })).json();
+    await page.addInitScript(() => {
+      const w = window as unknown as { AudioContext: typeof AudioContext; __ctxs: AudioContext[]; __suspend: () => void };
+      const Orig = w.AudioContext;
+      let forced = false;
+      w.__ctxs = [];
+      w.__suspend = () => {
+        forced = true;
+        w.__ctxs.forEach((c) => c.dispatchEvent(new Event('statechange')));
+      };
+      w.AudioContext = class extends Orig {
+        constructor(...a: ConstructorParameters<typeof AudioContext>) {
+          super(...a);
+          w.__ctxs.push(this);
+        }
+        get state(): AudioContextState {
+          return forced ? 'suspended' : super.state;
+        }
+      } as typeof AudioContext;
+    });
+    await page.goto(`/streams/${stream.id}/studio`);
+    await page.getByRole('button', { name: 'Start my camera' }).click();
+    await expect(page.getByRole('button', { name: 'Camera on' })).toBeVisible();
+    await expect(page.getByTestId('record-audio-blocked')).toHaveCount(0);
+    await page.evaluate(() => (window as unknown as { __suspend: () => void }).__suspend());
+    const banner = page.getByTestId('record-audio-blocked');
+    await expect(banner).toContainText('a recording would have no sound yet');
+    await expect(banner).not.toContainText('viewers');
+    await expect(banner.getByRole('button', { name: 'Enable audio' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible(); // still not recording
+  });
+
+  test('Record only form ignores the hidden destination pick for its title and kit hint, even with one picked on the other tab', async ({ page, context }) => {
+    const { email, api } = await signIn(context);
+    await setPlan(email, 'pro');
+    const conn = await (await api.post(`${APP}/api/platform-connections/twitch/manual`, { data: { label: 'Kit Twitch', ingestServerUrl: 'rtmp://live.example.com/app', streamKey: 'k' }, headers: apiHeaders })).json();
+    await api.post(`${APP}/api/brand-kits`, { data: { name: 'Account default', title: 'Default show' }, headers: apiHeaders });
+    const channel = await (await api.post(`${APP}/api/brand-kits`, { data: { name: 'Channel kit', title: 'Channel show' }, headers: apiHeaders })).json();
+    expect((await api.put(`${APP}/api/brand-kits/connections/${conn.id}`, { data: { brandKitId: channel.id }, headers: apiHeaders })).ok()).toBeTruthy();
+
+    await page.goto('/streams/new');
+    await page.getByLabel(/Kit Twitch/).check();
+    await expect(page.getByLabel('Title')).toHaveValue('Channel show'); // the picked destination's kit, as before
+    await page.getByRole('tab', { name: 'Record only' }).click();
+    // No destination in this mode, so no kit supplies a title (the server's rule too): the field is empty, not the hidden pick's 'Channel show'.
+    await expect(page.getByLabel('Title')).toHaveValue('');
+    await page.getByRole('button', { name: /More options/ }).click();
+    await expect(page.locator('#brandKit')).toBeVisible();
+    await expect(page.getByText('"Default look" uses your account default kit.')).toBeVisible();
+    await page.getByRole('button', { name: 'Start recording' }).click();
+    await expect(page).toHaveURL(/\/streams\/[0-9a-f-]+\/studio$/);
+    await expect(page.locator('.studio-title')).toHaveText('Untitled recording');
+    // Back on the live tab nothing changed.
+    await page.goto('/streams/new');
+    await page.getByLabel(/Kit Twitch/).check();
+    await expect(page.getByLabel('Title')).toHaveValue('Channel show');
   });
 });

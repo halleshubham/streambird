@@ -16,6 +16,7 @@ describe('StaleStreamReaperService', () => {
   let service: StaleStreamReaperService;
   let settings: Record<string, unknown>;
   let hostJoined: Set<string>;
+  let studioSessions: { hostEverJoined: jest.Mock };
 
   const liveStream = (over: Record<string, unknown> = {}) => ({
     id: ID,
@@ -35,10 +36,12 @@ describe('StaleStreamReaperService', () => {
     settings = { 'staleStreams.enabled': true, 'staleStreams.noPublisherMinutes': 30, 'staleStreams.frozenMinutes': 5, 'staleStreams.checkSeconds': 30 };
     mediaMtx = { listPathStats: jest.fn(async () => stats) };
     streamsService = { end: jest.fn(async () => undefined) };
-    const repo = { find: jest.fn(async () => streams) };
+    // Honours the `recordOnly` filter like the real query does.
+    studioSessions = { hostEverJoined: jest.fn(async (id: string) => hostJoined.has(id)) };
+    const repo = { find: jest.fn(async (o?: { where?: { recordOnly?: boolean } }) => streams.filter((s) => o?.where?.recordOnly === undefined || !!s.recordOnly === o.where.recordOnly)) };
     const config = { get: (k: string) => settings[k] };
     const glitch = { isWatching: (id: string) => watching.has(id) };
-    service = new StaleStreamReaperService(config as any, mediaMtx as any, streamsService as any, glitch as any, repo as any, { hostEverJoined: jest.fn(async (id: string) => hostJoined.has(id)) } as any);
+    service = new StaleStreamReaperService(config as any, mediaMtx as any, streamsService as any, glitch as any, repo as any, studioSessions as any);
     jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
     jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
   });
@@ -178,6 +181,14 @@ describe('StaleStreamReaperService', () => {
       hostJoined.add(ID);
       await service.tick(T0 + 5 * 60 * MIN);
       expect(streamsService.end).not.toHaveBeenCalled();
+    });
+
+    it('only looks up the host once the stream is old enough', async () => {
+      streams = [recordOnly()];
+      await service.tick(T0 + 5 * MIN);
+      expect(studioSessions.hostEverJoined).not.toHaveBeenCalled();
+      await service.tick(T0 + 31 * MIN);
+      expect(studioSessions.hostEverJoined).toHaveBeenCalledWith(ID);
     });
 
     it('does not touch a normal stream through this rule', async () => {

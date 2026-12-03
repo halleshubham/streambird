@@ -86,7 +86,8 @@ export function CreateStreamPage() {
   // The brand kit thumbnail follows the kit chosen for the look (not for a scheduled stream): '' = automatic, 'none' = no kit.
   const kitThumbnailChoice: string | null | undefined = mode !== 'schedule' ? (kitChoice === 'none' ? null : kitChoice || undefined) : undefined;
   // The brand kit's default title/description (the same kit choice and the same rule as the server: first destination, in the order picked, whose kit has one).
-  const kitText = useMemo(() => kitDefaultText([...selected], kits, kitThumbnailChoice), [selected, kits, kitThumbnailChoice]);
+  // Record only has no destination (the hidden selection is ignored), so its default text comes from the chosen or default kit only, like the server.
+  const kitText = useMemo(() => kitDefaultText(mode === 'record' ? [] : [...selected], kits, kitThumbnailChoice), [mode, selected, kits, kitThumbnailChoice]);
   // Prefill follows the kit only while the person has not typed: typing marks the field as theirs, emptying it hands it back.
   const titleTyped = useRef(false);
   const descriptionTyped = useRef(false);
@@ -489,7 +490,7 @@ export function CreateStreamPage() {
                       label="Brand kit"
                       value={kitChoice}
                       onChange={(e) => setKitChoice(e.target.value)}
-                      hint={'"Default look" uses the kit of the channel or Page you stream to, else your account default.'}
+                      hint={mode === 'record' ? '"Default look" uses your account default kit.' : '"Default look" uses the kit of the channel or Page you stream to, else your account default.'}
                     >
                       <option value="">Default look</option>
                       <option value="none">No brand kit</option>

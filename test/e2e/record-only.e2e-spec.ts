@@ -121,7 +121,8 @@ describeE2E('record only streams', () => {
     const reaper = h.app.get(StaleStreamReaperService);
     const abandoned = (await client.post('/streams', { title: 'abandoned', recordOnly: true })).body;
     const opened = (await client.post('/streams', { title: 'opened', recordOnly: true })).body;
-    await h.db.query(`INSERT INTO studio_participants (studio_session_id, role, display_name, joined_at) VALUES ($1, 'host', 'Host', now())`, [opened.studioSessionId]);
+    // The host row is never deleted (leaving only stamps left_at), so a host who recorded and then left or reconnected is not "never opened".
+    await h.db.query(`INSERT INTO studio_participants (studio_session_id, role, display_name, joined_at, left_at) VALUES ($1, 'host', 'Host', now() - interval '3 hours', now() - interval '2 hours')`, [opened.studioSessionId]);
     const t0 = Date.now();
 
     await reaper.tick(t0 + 29 * MIN);

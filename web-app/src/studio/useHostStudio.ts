@@ -3548,14 +3548,15 @@ export function useHostStudio(streamId: string | undefined) {
   // broadcast to the slate until the host is back. Not while ending: End
   // stream deliberately redirects away.
   useEffect(() => {
-    if (!isLive || ending) return;
+    // Record only has no "live" moment: the session (billed hours, guests in the room) runs from the moment the studio is open.
+    if ((!isLive && !stream?.recordOnly) || ending || streamEnded) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isLive, ending]);
+  }, [isLive, ending, streamEnded, stream?.recordOnly]);
 
   // ---- Support remote control (see supportControl.ts and .claude/docs/studio.md) ----------------------------------
 
@@ -3746,7 +3747,7 @@ export function useHostStudio(streamId: string | undefined) {
     cameraId,
     micId,
     switchingDevice,
-    isLive: recordOnly ? recordingSince !== null : isLive,
+    isLive,
     goLiveNotice,
     ending,
     screenSharing,
