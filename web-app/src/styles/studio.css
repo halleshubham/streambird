@@ -366,6 +366,20 @@
   padding: 12px 20px;
   font-weight: 700;
 }
+.studio-shell .studio-status-toast .status-close {
+  margin-left: 12px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 1.2em;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.studio-shell .studio-status-toast .status-close:hover {
+  opacity: 1;
+}
 .studio-shell .studio-status-toast p.error {
   background: #451a03;
   color: #fde68a;
@@ -1046,4 +1060,38 @@
 }
 .studio-shell .studio-invite-share-row a.icon-btn:hover {
   background: color-mix(in srgb, var(--soft) 70%, var(--brand));
+}
+
+/* ---- Comments panel ---- */
+.studio-shell .studio-comments-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.studio-shell .studio-comments-list li {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.studio-shell .studio-comments-list li.is-shown {
+  outline: 2px solid #a78bfa;
+}
+.studio-shell .studio-comment-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.studio-shell .studio-comments-list p {
+  margin: 4px 0 6px;
+  overflow-wrap: anywhere;
+}
+.studio-shell .studio-comment-show {
+  font-size: 0.8rem;
+  padding: 4px 10px;
 }

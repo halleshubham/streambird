@@ -37,6 +37,7 @@ import {
 import { recordingFileName, recordingSupported, startRecording as beginRecording, type StartedRecording } from './recorder';
 import { SNAPSHOT_DEBOUNCE_MS, HostChangeTracker, applySupportCommand, isStaleCommand, buildSupportState, trackedValues, type HostControls, type RelayedSupportCommand } from './supportControl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isInProgress } from '../components/BirdBusy';
 import { io, type Socket } from 'socket.io-client';
 import { getMyLimits } from '../api/plans';
 import { assetFileUrl, listBrandKits } from '../api/assets';
@@ -461,6 +462,14 @@ export function useHostStudio(streamId: string | undefined) {
   // `busy` marks a status for an ACTION the host is waiting on (going live, ending): only those get the big bird in
   // the middle of the screen. Other "…" statuses (a guest joining, reconnecting) are information, never a blocker.
   const [status, setStatus] = useState<{ text: string; isError: boolean; busy?: boolean; warn?: boolean; failures?: DestinationFailure[] } | null>(null);
+  // Plain confirmations ("Applied brand kit ...") fade by themselves; errors, warnings, failures and "in progress" notices
+  // stay until replaced or closed (dismissStatus).
+  useEffect(() => {
+    if (!status || status.isError || status.busy || status.failures || isInProgress(status.text)) return;
+    const t = setTimeout(() => setStatus((cur) => (cur === status ? null : cur)), status.warn ? 15_000 : 6_000);
+    return () => clearTimeout(t);
+  }, [status]);
+  const dismissStatus = useCallback(() => setStatus(null), []);
   /** After a reload: the ads put back from this stream's saved state, until the switched-off / differs-from-kit note has been shown. */
   const restoredAdsRef = useRef<{ saved: Partial<Record<AdPlacement, PersistedAd>>; pending: number } | null>(null);
   const [inviteMessage, setInviteMessage] = useState<{ text: string; isError: boolean } | null>(null);
@@ -3694,6 +3703,7 @@ export function useHostStudio(streamId: string | undefined) {
     needsLogin,
     stream,
     status,
+    dismissStatus,
     inviteMessage,
     lastInvite,
     maxGuests,

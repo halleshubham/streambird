@@ -92,4 +92,36 @@ export interface StreamProvider {
     conn: PlatformConnection,
     platformBroadcastId: string,
   ): Promise<string | null>;
+
+  /**
+   * Reads the next page of live chat messages (YouTube liveChat/messages).
+   * `state` carries the provider's own cursor between calls (chat id + page
+   * token) and is owned by the caller (LiveCommentsService).
+   */
+  getLiveComments?(
+    conn: PlatformConnection,
+    platformBroadcastId: string,
+    state: LiveCommentsCursor,
+  ): Promise<LiveCommentsPage>;
+}
+
+export interface LiveCommentsCursor {
+  chatId?: string;
+  pageToken?: string;
+}
+
+export interface LiveComment {
+  /** The platform's own message id (stable, used to drop duplicates). */
+  id: string;
+  author: string;
+  text: string;
+  /** ISO time the viewer posted it. */
+  at: string;
+}
+
+export interface LiveCommentsPage {
+  comments: LiveComment[];
+  cursor: LiveCommentsCursor;
+  /** The platform's requested wait before the next read. */
+  pollAfterMs: number;
 }

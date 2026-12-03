@@ -235,4 +235,41 @@ describe('YouTubeProvider', () => {
       provider.setBroadcastThumbnail(conn, 'b_1', { contentType: 'image/jpeg', data: Buffer.from([1]), width: 1280, height: 720 }),
     ).rejects.toThrow(/verified channel/);
   });
+
+  describe('getLiveComments', () => {
+    it('looks up the chat id once, then reads text messages only and passes the page token on', async () => {
+      const { provider } = buildProvider();
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({ items: [{ snippet: { liveChatId: 'chat_1' } }] }))
+        .mockResolvedValueOnce(
+          jsonResponse({
+            nextPageToken: 'p2',
+            pollingIntervalMillis: 7000,
+            items: [
+              { id: 'm1', snippet: { type: 'textMessageEvent', publishedAt: '2026-01-01T00:00:00Z', textMessageDetails: { messageText: ' hello ' } }, authorDetails: { displayName: 'Asha' } },
+              { id: 'm2', snippet: { type: 'superChatEvent', displayMessage: '$5' }, authorDetails: { displayName: 'Rich' } },
+              { id: 'm3', snippet: { type: 'textMessageEvent', textMessageDetails: { messageText: '   ' } } },
+            ],
+          }),
+        );
+      const page = await provider.getLiveComments(conn, 'vid_1', {});
+      expect(page.comments).toEqual([{ id: 'm1', author: 'Asha', text: 'hello', at: '2026-01-01T00:00:00Z' }]);
+      expect(page.cursor).toEqual({ chatId: 'chat_1', pageToken: 'p2' });
+      expect(page.pollAfterMs).toBe(7000);
+      expect(fetchMock.mock.calls[0][0]).toContain('/liveBroadcasts?part=snippet&id=vid_1');
+      expect(fetchMock.mock.calls[1][0]).toContain('/liveChat/messages?liveChatId=chat_1');
+
+      fetchMock.mockResolvedValueOnce(jsonResponse({ items: [] }));
+      const next = await provider.getLiveComments(conn, 'vid_1', page.cursor);
+      expect(fetchMock).toHaveBeenCalledTimes(3); // no second chat-id lookup
+      expect(fetchMock.mock.calls[2][0]).toContain('pageToken=p2');
+      expect(next.cursor.pageToken).toBe('p2');
+    });
+
+    it('says so when the broadcast has no chat', async () => {
+      const { provider } = buildProvider();
+      fetchMock.mockResolvedValueOnce(jsonResponse({ items: [{ snippet: {} }] }));
+      await expect(provider.getLiveComments(conn, 'vid_1', {})).rejects.toThrow(/no live chat/);
+    });
+  });
 });

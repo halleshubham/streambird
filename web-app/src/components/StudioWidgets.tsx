@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy, Download, ExternalLink, Eye, Gauge, Mail, MessageCircle, NotebookPen, QrCode } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { MessageSquare, Check, Copy, Download, ExternalLink, Eye, Gauge, Mail, MessageCircle, NotebookPen, QrCode } from 'lucide-react';
 import { noteStats, loadNotes, saveNotes, NOTES_MAX_CHARS } from '../studio/notes';
 import { qualityBadgeLabel, liveTimerText } from '../studio/stageBadges';
 import { QR_CORNERS, QR_SIZES, qrMatrix } from '../studio/qrOverlay';
@@ -7,6 +7,8 @@ import type { QrSettings } from '../studio/qrOverlay';
 import { guestCapacityNote, inviteShareLinks } from '../studio/inviteShare';
 import { PlatformBadge } from './PlatformBadge';
 import type { Platform } from '../types/api';
+import { getLiveComments } from '../api/streams';
+import type { LiveCommentItem } from '../api/streams';
 
 /**
  * Small badges over the studio picture (host chrome, never drawn on the canvas): the live timer and viewer count while live,
@@ -267,6 +269,117 @@ export function EndScreen({
           Return to Home
         </a>
       </div>
+    </div>
+  );
+}
+
+const COMMENTS_KEEP = 200;
+
+/**
+ * Live YouTube chat beside the picture. Read through our own server (which reads YouTube at most every 15 s, however many
+ * tabs ask), polled only while this panel is open. "Show on stream" puts one message on the picture as a lower third.
+ */
+export function CommentsPanel({
+  streamId,
+  isLive,
+  active,
+  canShow,
+  onShow,
+}: {
+  streamId: string;
+  isLive: boolean;
+  active: boolean;
+  canShow: boolean;
+  onShow: (author: string, text: string) => void;
+}) {
+  const [items, setItems] = useState<LiveCommentItem[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const [shownId, setShownId] = useState<string | null>(null);
+  const since = useRef(0);
+
+  useEffect(() => {
+    if (!isLive || !active) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      let wait = 15_000;
+      if (document.visibilityState === 'hidden') {
+        timer = setTimeout(tick, wait); // nobody is looking: do not spend YouTube quota
+        return;
+      }
+      try {
+        const r = await getLiveComments(streamId, since.current);
+        if (stop) return;
+        wait = Math.max(5_000, r.pollAfterMs);
+        setNote(r.state === 'ok' ? null : r.message);
+        if (r.latest < since.current) {
+          // The server restarted and forgot its numbering: start the list over (the next read returns the backlog again).
+          since.current = 0;
+          setItems([]);
+          timer = setTimeout(tick, 1_000);
+          return;
+        }
+        if (r.comments.length > 0) {
+          since.current = r.comments[r.comments.length - 1].seq;
+          setItems((cur) => [...cur, ...r.comments].slice(-COMMENTS_KEEP));
+        }
+      } catch {
+        if (!stop) setNote('Could not load comments. Trying again shortly.');
+      }
+      if (!stop) timer = setTimeout(tick, wait);
+    };
+    void tick();
+    return () => {
+      stop = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [streamId, isLive, active]);
+
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [items.length]);
+
+  return (
+    <div className="panel studio-comments" data-testid="studio-comments">
+      <p className="studio-section-label">
+        <MessageSquare size={14} /> Comments
+      </p>
+      {!isLive && <p className="field-hint">Comments from your YouTube viewers appear here once you are live.</p>}
+      {isLive && note && (
+        <p className="field-hint" data-testid="comments-note" role="status">
+          {note}
+        </p>
+      )}
+      {isLive && !note && items.length === 0 && <p className="field-hint">No comments yet. They appear here within about 15 seconds of being posted.</p>}
+      {items.length > 0 && (
+        <ul className="studio-comments-list" ref={listRef} aria-label="Live comments">
+          {items.map((c) => (
+            <li key={`${c.source}-${c.id}`} className={shownId === c.id ? 'is-shown' : undefined} data-testid="comment-item">
+              <div className="studio-comment-head">
+                <PlatformBadge platform={c.platform as Platform} />
+                <strong>{c.author}</strong>
+              </div>
+              <p>{c.text}</p>
+              <button
+                type="button"
+                className="ha-btn ha-btn-ghost studio-comment-show"
+                disabled={!canShow}
+                title={canShow ? undefined : 'Banners are not available on this plan or layout'}
+                aria-label={`Show ${c.author}'s comment on the stream`}
+                onClick={() => {
+                  onShow(c.author, c.text);
+                  setShownId(c.id);
+                }}
+              >
+                Show on stream
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="field-hint">YouTube comments only, read-only. Showing one uses the Banners lower third and replaces its text.</p>
     </div>
   );
 }
