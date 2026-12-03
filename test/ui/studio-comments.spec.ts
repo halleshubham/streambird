@@ -28,7 +28,7 @@ test.describe('Comments tab', () => {
   test('lists live comments in order, asks only for new ones, and shows one on the stream', async ({ page, context, browser }) => {
     await page.setViewportSize({ width: 1366, height: 800 });
     await patchFreePlan(browser, { canLowerThird: true });
-    test.info().annotations.push({ type: 'plan', description: 'free plan lower thirds on for this test' });
+    try {
     const stream = await liveStream(context);
     await fakeWhip(page);
     const asked: string[] = [];
@@ -62,7 +62,9 @@ test.describe('Comments tab', () => {
     await expect.poll(() => asked.length, { timeout: 15_000 }).toBeGreaterThan(1);
     expect(asked[0]).toBe('0');
     expect(asked[1]).toBe('2'); // only what is new
-    await patchFreePlan(browser, { canLowerThird: false });
+    } finally {
+      await patchFreePlan(browser, { canLowerThird: false });
+    }
   });
 
   test('says why when comments are unavailable', async ({ page, context }) => {

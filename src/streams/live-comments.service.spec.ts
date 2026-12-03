@@ -1,4 +1,4 @@
-import { LiveCommentsService, COMMENTS_DAILY_READS, COMMENTS_MIN_INTERVAL_MS } from './live-comments.service';
+import { LiveCommentsService, COMMENTS_DAILY_READS, COMMENTS_DAILY_READS_PER_STREAM, COMMENTS_IDLE_MS, COMMENTS_MIN_INTERVAL_MS } from './live-comments.service';
 import { DestinationStatus } from '../common/enums/destination-status.enum';
 import { Platform } from '../common/enums/platform.enum';
 
@@ -75,18 +75,46 @@ describe('LiveCommentsService', () => {
     expect((await svc.get('s1', 'acc', 0)).message).toMatch(/chat turned off/);
   });
 
-  it('stops reading for the day once the project budget is spent', async () => {
+  it('one stream cannot use more than its share of the day, so the others keep their comments', async () => {
     const { svc, getLiveComments } = build({ pages: [] });
     getLiveComments.mockImplementation(async () => page([]));
-    for (let i = 0; i < COMMENTS_DAILY_READS; i++) {
+    for (let i = 0; i < COMMENTS_DAILY_READS_PER_STREAM; i++) {
       jest.advanceTimersByTime(COMMENTS_MIN_INTERVAL_MS + 1);
       await svc.get('s1', 'acc', 0);
     }
-    expect(getLiveComments).toHaveBeenCalledTimes(COMMENTS_DAILY_READS);
+    expect(getLiveComments).toHaveBeenCalledTimes(COMMENTS_DAILY_READS_PER_STREAM);
     jest.advanceTimersByTime(COMMENTS_MIN_INTERVAL_MS + 1);
     const over = await svc.get('s1', 'acc', 0);
     expect(over.state).toBe('paused');
-    expect(getLiveComments).toHaveBeenCalledTimes(COMMENTS_DAILY_READS);
+    expect(getLiveComments).toHaveBeenCalledTimes(COMMENTS_DAILY_READS_PER_STREAM);
+    expect(COMMENTS_DAILY_READS_PER_STREAM).toBeLessThan(COMMENTS_DAILY_READS);
+  });
+
+  it('the project-wide budget stops every stream, and a new UTC day resets both', async () => {
+    const { svc, getLiveComments } = build({ pages: [] });
+    getLiveComments.mockImplementation(async () => page([]));
+    (svc as any).budget = { day: '2026-03-01', used: COMMENTS_DAILY_READS };
+    expect((await svc.get('s1', 'acc', 0)).state).toBe('paused');
+    expect(getLiveComments).not.toHaveBeenCalled();
+    jest.setSystemTime(new Date('2026-03-02T00:00:01Z'));
+    expect((await svc.get('s1', 'acc', 0)).state).toBe('ok');
+    expect(getLiveComments).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets a feed (and its viewer messages) nobody has asked about for a while', async () => {
+    const { svc } = build({ pages: [page(['1'])] });
+    await svc.get('s1', 'acc', 0);
+    expect((svc as any).feeds.size).toBe(1);
+    svc.sweep(Date.now() + COMMENTS_IDLE_MS + 1);
+    expect((svc as any).feeds.size).toBe(0);
+    expect((svc as any).seq.size).toBe(0);
+  });
+
+  it('removes invisible format characters and never leaves a blank author', async () => {
+    const { svc } = build({ pages: [{ comments: [{ id: '1', author: '\u202e\u200b', text: 'a\u202eb\u200bc', at: 'x' }], cursor: {}, pollAfterMs: 1000 }] });
+    const r = await svc.get('s1', 'acc', 0);
+    expect(r.comments[0].text).toBe('abc');
+    expect(r.comments[0].author).toBe('Viewer');
   });
 
   it('explains when no destination can have comments', async () => {

@@ -1247,7 +1247,7 @@ function HostStudio() {
             <CommentsPanel
               streamId={stream.id}
               isLive={isLive}
-              active={sideTab === 'comments'}
+              active={sideTab === 'comments' && customizeOpen}
               canShow={canLowerThird}
               onShow={(author, text) => {
                 actions.setLowerThird({ title: author, subtitle: text });

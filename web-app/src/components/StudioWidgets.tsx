@@ -303,12 +303,22 @@ export function CommentsPanel({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       let wait = 15_000;
+      if (document.visibilityState === 'hidden') {
+        timer = setTimeout(tick, wait); // nobody is looking: do not spend YouTube quota
+        return;
+      }
       try {
         const r = await getLiveComments(streamId, since.current);
         if (stop) return;
         wait = Math.max(5_000, r.pollAfterMs);
         setNote(r.state === 'ok' ? null : r.message);
-        if (r.latest < since.current) since.current = 0; // server restarted: start over
+        if (r.latest < since.current) {
+          // The server restarted and forgot its numbering: start the list over (the next read returns the backlog again).
+          since.current = 0;
+          setItems([]);
+          timer = setTimeout(tick, 1_000);
+          return;
+        }
         if (r.comments.length > 0) {
           since.current = r.comments[r.comments.length - 1].seq;
           setItems((cur) => [...cur, ...r.comments].slice(-COMMENTS_KEEP));
@@ -346,7 +356,7 @@ export function CommentsPanel({
       {items.length > 0 && (
         <ul className="studio-comments-list" ref={listRef} aria-label="Live comments">
           {items.map((c) => (
-            <li key={c.seq} className={shownId === c.id ? 'is-shown' : undefined} data-testid="comment-item">
+            <li key={`${c.source}-${c.id}`} className={shownId === c.id ? 'is-shown' : undefined} data-testid="comment-item">
               <div className="studio-comment-head">
                 <PlatformBadge platform={c.platform as Platform} />
                 <strong>{c.author}</strong>
